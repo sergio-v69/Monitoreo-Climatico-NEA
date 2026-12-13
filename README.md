@@ -14,7 +14,7 @@ Tablero meteorológico y climático ordenado de lo macro a lo puntual:
 | Corrida | Botón «Correr modelo» o tarea programada → `actualizar_diario.ps1` | Todos los días 09:47 (hora Argentina) o «Run workflow» en Actions |
 | Pasos del modelo | `scripts/run_pipeline.py` | `scripts/run_pipeline.py` |
 
-Toda modificación de scripts o del HTML vale para las dos versiones. Los productos (`public/`), cachés (`work/`) y logs no se versionan: se generan en cada corrida.
+Toda modificación de scripts o del HTML vale para las dos versiones. En la PC, `sincronizar_github.bat` (doble clic) sube los cambios locales y baja los de GitHub; requiere Git para Windows. Los productos (`public/`), cachés (`work/`) y logs no se versionan: se generan en cada corrida.
 
 ## Anomalía VP200 con ERA5 (opcional)
 
