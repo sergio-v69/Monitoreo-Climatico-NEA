@@ -1,0 +1,123 @@
+VP200 Argentina - instalacion local en Windows
+=============================================
+
+Carpeta del proyecto
+--------------------
+
+Puedes usar esta carpeta desde cualquier ruta local de Windows.
+Dentro deben quedar estos archivos y directorios:
+
+  abrir_web.bat
+  actualizar_diario.ps1
+  instalar_tarea_diaria.ps1
+  requirements.txt
+  local\
+  public\
+  scripts\
+  database\
+  logs\
+  work\
+
+Abrir la web local
+------------------
+
+Haz doble clic en el archivo de esta carpeta:
+
+  abrir_web.bat
+
+El archivo abre un servidor local en:
+
+  http://localhost:8766/local/vp200_argentina_diario.html
+
+Esto permite que el tablero lea public\data\latest.json y las imagenes PNG.
+El tablero muestra dos mapas: un contexto amplio del Pacifico tropical/Sudamerica
+con la region Nino 3.4, y un foco regional de Argentina.
+El boton "Correr modelo" funciona solamente cuando la pagina se abre con
+abrir_web.bat, porque necesita el servidor local scripts\local_dashboard_server.py
+para ejecutar actualizar_diario.ps1.
+
+Si el navegador muestra ERR_CONNECTION_REFUSED, significa que el servidor local
+no quedo encendido. Ejecuta:
+
+  iniciar_servidor.bat
+
+Deja esa ventana abierta y entra a:
+
+  http://localhost:8766/local/vp200_argentina_diario.html
+
+Base historica local
+--------------------
+
+El proyecto usa:
+
+  database\vp200_local.sqlite
+
+para registrar los archivos ERA5 historicos ya disponibles y las estadisticas
+diarias de Argentina. Los GRIB historicos se guardan en:
+
+  database\era5\
+
+Al apretar "Correr modelo", el actualizador revisa esa base local y descarga
+solo los archivos historicos faltantes para el periodo objetivo.
+
+Actualizar datos manualmente
+----------------------------
+
+1. Abre PowerShell.
+2. Ejecuta:
+
+  cd RUTA_DE_ESTA_CARPETA
+  powershell -ExecutionPolicy Bypass -File .\actualizar_diario.ps1
+
+La primera ejecucion crea un entorno Python local en .venv e instala dependencias.
+
+Modo cientifico y modo de prueba
+--------------------------------
+
+Para que el producto final sea metodologicamente riguroso, el calculo de chi
+usa windspharm/SPHEREPACK. En Windows suele ser mas simple instalarlo con conda:
+
+  conda create -n vp200-argentina -c conda-forge python=3.11 windspharm cartopy cfgrib eccodes xarray numpy pandas matplotlib scipy shapely netcdf4 cdsapi ecmwf-opendata pyproj pyshp
+  conda activate vp200-argentina
+
+Si solo quieres probar que el tablero y el flujo tecnico funcionen sin windspharm,
+puedes habilitar el solver aproximado:
+
+  powershell -ExecutionPolicy Bypass -File .\actualizar_diario.ps1 -AllowFallbackSolver
+
+Ese modo no debe usarse para declarar un resultado meteorologico final.
+
+Automatizar actualizacion diaria
+--------------------------------
+
+Para crear una tarea programada diaria a las 08:30:
+
+  cd RUTA_DE_ESTA_CARPETA
+  powershell -ExecutionPolicy Bypass -File .\instalar_tarea_diaria.ps1
+
+Notas importantes sobre los datos
+---------------------------------
+
+El pronostico ECMWF Open Data puede descargarse sin cuenta ECMWF.
+
+La anomalia historica completa contra ERA5/CDS requiere credenciales de Copernicus
+Climate Data Store. Configuralas en:
+
+  %USERPROFILE%\.cdsapirc
+
+Formato esperado:
+
+  url: https://cds.climate.copernicus.eu/api
+  key: TU_UID:TOKEN_CDS
+
+No compartas ese token en chats ni en archivos publicos.
+
+Mientras no exista esa configuracion, el flujo puede generar producto de pronostico
+real, pero no puede completar la anomalia climatologica ERA5 1991-2020.
+
+Informe metodologico
+--------------------
+
+El archivo INFORME_METODOLOGICO.md documenta metodologia, disponibilidad real de
+datos, descarga, procesamiento, mapa, resultados, interpretacion, limitaciones y
+fuentes oficiales.

@@ -1,0 +1,20 @@
+name: vp200-argentina
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - windspharm
+  - cartopy
+  - cfgrib
+  - eccodes
+  - xarray
+  - numpy
+  - pandas
+  - matplotlib
+  - scipy
+  - shapely
+  - netcdf4
+  - cdsapi
+  - ecmwf-opendata
+  - pyproj
+  - pyshp

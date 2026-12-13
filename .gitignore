@@ -1,0 +1,20 @@
+# Se generan en cada corrida (PC o GitHub Actions); no se versionan.
+public/
+work/
+logs/*.log
+database/*.sqlite
+output/
+_site/
+
+# Entorno y respaldos locales
+.venv/
+__pycache__/
+*.pyc
+_respaldo_auditoria/
+auditoria_multiagente/
+.cdsapirc
+
+# Archivos de la carpeta local que no son del tablero
+L555R*
+build_*docx.py
+~$*

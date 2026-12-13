@@ -1,0 +1,1679 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Repositorio de GitHub de la version app (modo nube). -->
+  <meta name="vp200-repo" content="sergio-v69/Monitoreo-Climatico-NEA">
+  <title>VP200 Argentina Diario</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f4f7f7;
+      --foreground: #132021;
+      --muted: #5d6e70;
+      --panel: rgba(255,255,255,.9);
+      --panel-strong: #e7eeee;
+      --border: #cddada;
+      --accent: #115e59;
+      --warning: #b45309;
+      --ok: #047857;
+      --shadow: rgba(19,32,33,.08);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #071112;
+      --foreground: #e7f2f0;
+      --muted: #9bb2b2;
+      --panel: rgba(15,31,33,.92);
+      --panel-strong: #142a2d;
+      --border: #254448;
+      --accent: #5eead4;
+      --warning: #f59e0b;
+      --ok: #34d399;
+      --shadow: rgba(0,0,0,.32);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, rgba(15,118,110,.1), transparent 360px), var(--background);
+      color: var(--foreground);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    main {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 28px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: flex-start;
+      padding-bottom: 22px;
+    }
+    .eyebrow, .label {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      max-width: 860px;
+      margin: 0;
+      font-size: clamp(32px, 4vw, 54px);
+      line-height: 1;
+    }
+    h2 { margin: 0; font-size: 20px; }
+    p { line-height: 1.55; }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .pill, button {
+      min-height: 34px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 13px;
+      background: var(--panel);
+      color: var(--foreground);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    .pill.pending {
+      border-color: rgba(180,83,9,.4);
+      background: rgba(180,83,9,.1);
+      color: var(--warning);
+    }
+    .pill.ready {
+      border-color: rgba(4,120,87,.4);
+      background: rgba(4,120,87,.1);
+      color: var(--ok);
+    }
+    button.primary {
+      border-color: rgba(17,94,89,.45);
+      background: var(--accent);
+      color: var(--background);
+    }
+    button.primary:hover {
+      color: var(--background);
+      filter: brightness(1.05);
+    }
+    button:disabled {
+      cursor: progress;
+      opacity: .65;
+    }
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+    .content { grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr); }
+    .panel, .card, .map-panel {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 16px 40px var(--shadow);
+    }
+    .card { padding: 18px; }
+    .card strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 20px;
+    }
+    .card span, .muted, li { color: var(--muted); }
+    .panel { padding: 20px; }
+    .map-grid {
+      grid-template-columns: minmax(0, 1fr);
+      margin-bottom: 16px;
+    }
+    .map-panel { overflow: hidden; }
+    .map-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      background: var(--panel-strong);
+    }
+    .map-panel img {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 280px;
+      object-fit: contain;
+      background: #eef4f4;
+    }
+    .map-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .map-caption {
+      margin: 0;
+      border-top: 1px solid var(--border);
+      padding: 12px 16px 14px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .map-placeholder {
+      display: grid;
+      min-height: 220px;
+      place-items: center;
+      padding: 22px;
+      background: #eef4f4;
+      color: var(--muted);
+      text-align: center;
+      font-weight: 700;
+    }
+    [hidden] { display: none !important; }
+    .metric {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      padding: 11px 0;
+    }
+    .metric:first-child { border-top: 0; }
+    .forecast-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .forecast-table th, .forecast-table td { padding: 12px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    .forecast-table th:first-child, .forecast-table td:first-child { text-align: left; }
+    .forecast-wrap { overflow-x: auto; }
+    .forecast-rain { color: var(--accent); font-weight: 800; }
+    .run-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .run-panel p { margin: 0; }
+    .run-status {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    ul {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding-left: 18px;
+    }
+    footer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* Modulo Teleconexiones y Variabilidad Climatica (2026-11-17) */
+    .cv-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .cv-card { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 14px; display: grid; gap: 4px; align-content: start; }
+    .cv-card p { margin: 0; }
+    .cv-name { font-weight: 800; font-size: 18px; color: var(--accent); }
+    .cv-full, .cv-label, .cv-date, .cv-source, .cv-detail { font-size: 12px; color: var(--muted); }
+    .cv-value { font-size: 26px; line-height: 1.1; }
+    .cv-phase { font-weight: 700; }
+    .cv-outlook { font-size: 13px; }
+    .cv-status { justify-self: start; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+    .cv-actualizado { color: var(--ok); border-color: var(--ok); }
+    .cv-historico, .cv-vencido { color: var(--warning); border-color: var(--warning); }
+    .cv-error { color: #b91c1c; border-color: #b91c1c; }
+    .cv-pendiente { color: var(--muted); }
+    .cv-table td, .cv-table th { white-space: normal; text-align: left; vertical-align: top; font-size: 13px; }
+    .cv-interp details { border-top: 1px solid var(--border); padding: 10px 0; }
+    .cv-interp summary { cursor: pointer; font-weight: 700; }
+    .cv-interp dl { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 6px 14px; margin: 10px 0 0; font-size: 13px; }
+    .cv-interp dt { color: var(--accent); font-weight: 700; }
+    .cv-interp dd { margin: 0; }
+    .cv-integrated li { margin-bottom: 6px; }
+    @media (max-width: 1200px) { .cv-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .cv-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cv-interp dl { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .cv-cards { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) {
+      .cards, .content { grid-template-columns: 1fr; }
+      .topbar { display: grid; }
+      .actions { justify-content: flex-start; }
+      main { padding: 18px; }
+    }
+  
+    .scale-nav { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:0 0 16px; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:var(--panel); font-size:14px; }
+    .scale-nav a { color:var(--accent); font-weight:700; text-decoration:none; }
+    .scale-nav a:hover { text-decoration:underline; }
+    .scale-head { margin:28px 0 16px; border-left:5px solid var(--accent); scroll-margin-top:12px; }
+    .scale-head h2 { margin:0 0 4px; }
+    .scale-head .map-note { margin:0; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="topbar">
+      <div>
+        <p class="eyebrow">ECMWF/Copernicus · 200 hPa</p>
+        <h1>Potencial de velocidad con foco en Argentina</h1>
+      </div>
+      <div class="actions">
+        <button id="runButton" class="primary" type="button">Correr modelo</button>
+        <button id="themeButton" type="button">Oscuro</button>
+        <span id="statusPill" class="pill pending">Cargando</span>
+      </div>
+    </section>
+
+    <section class="grid cards">
+      <article class="card">
+        <p class="label">Inicializacion</p>
+        <strong id="initialization">Pendiente</strong>
+        <span id="source">Fuente pendiente</span>
+      </article>
+      <article class="card">
+        <p class="label">Periodo valido</p>
+        <strong id="validPeriod">Pendiente</strong>
+        <span id="aggregation">Agregacion pendiente</span>
+      </article>
+      <article class="card">
+        <p class="label">Variable</p>
+        <strong>chi a 200 hPa</strong>
+        <span id="generatedAt">Esperando primera actualizacion</span>
+      </article>
+    </section>
+
+    <section class="panel run-panel">
+      <div>
+        <p class="label">Actualizacion manual</p>
+        <p id="runStatus" class="run-status">Listo para verificar nuevos graficos.</p>
+        <p id="dbStatus" class="run-status">Base local: verificando...</p>
+      </div>
+      <span id="logLink" class="muted"></span>
+    </section>
+
+    <nav class="scale-nav" aria-label="Escalas del tablero">
+      <span class="muted">De lo macro a lo puntual:</span>
+      <a href="#escala-macro">Macro · Teleconexiones</a>
+      <a href="#escala-medio">Medio · Sudamérica</a>
+      <a href="#escala-micro">Micro · Chaco y Resistencia</a>
+    </nav>
+
+    <section class="panel scale-head" id="escala-macro">
+      <p class="label">Macro</p>
+      <h2>Escala macro · Teleconexiones y acoplamientos globales</h2>
+      <p class="map-note">Red de teleconexiones, acoplamientos ENOS–SAM–transporte de humedad y estado de los forzantes climáticos que condicionan a Argentina y el NEA.</p>
+    </section>
+
+    <section class="grid map-grid">
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Red avanzada de teleconexiones</h2>
+            <p class="map-note">Mapa conceptual de las 27 conexiones climáticas, meteorológicas e hidrológicas solicitadas.</p>
+            <p id="advancedNetworkDate" class="map-note">Auditoría avanzada: verificando...</p>
+          </div>
+          <span class="muted">red</span>
+        </div>
+        <img id="advancedNetworkMap" src="../public/maps/advanced_teleconnection_network_latest.png" alt="Red avanzada de teleconexiones climaticas y mecanismos hidrometeorologicos">
+        <p class="map-caption">
+          Este diagrama organiza conexiones físicas e hipótesis de trabajo. No asigna causalidad automática ni probabilidad: cada vínculo debe contrastarse con datos, estacionalidad, rezagos y evidencia científica.
+        </p>
+      </article>
+    </section>
+
+    <section class="grid map-grid">
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Teleconexiones · ENOS y SAM/AAO</h2>
+            <p class="map-note">Series NOAA/CPC para Niño 3.4 y AAO/SAM, con matriz de fase para vigilancia SESA/NEA.</p>
+            <p id="teleconnectionsMapDate" class="map-note">Datos del monitor: verificando...</p>
+          </div>
+          <span class="muted">índices</span>
+        </div>
+        <img id="teleconnectionsMap" src="../public/maps/teleconnections_enso_sam_latest.png" alt="Monitor de teleconexiones ENOS y SAM AAO">
+        <p class="map-caption">
+          Este panel permite vigilar si El Niño, La Niña o fase neutral se combinan con SAM positivo o negativo. La fase El Niño + SAM negativo suele exigir mayor vigilancia hidrometeorológica en SESA/NEA; la fase La Niña + SAM positivo suele favorecer déficit.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Matriz compuesta · ENOS + SAM + AR/SALLJ</h2>
+            <p class="map-note">Síntesis operativa del acoplamiento tropical, extratropical y de transporte de humedad.</p>
+            <p id="compoundRiskMapDate" class="map-note">Datos del monitor: verificando...</p>
+          </div>
+          <span class="muted">riesgo</span>
+        </div>
+        <img id="compoundRiskMap" src="../public/maps/compound_risk_matrix_latest.png" alt="Matriz compuesta de riesgo ENOS SAM AR y SALLJ">
+        <p class="map-caption">
+          Es un semáforo diagnóstico para priorizar la vigilancia. No estima lluvia directa: debe contrastarse con precipitación prevista, convergencia, frentes, OLR, humedad del suelo y niveles de ríos.
+        </p>
+      </article>
+    </section>
+
+    <section class="panel" id="climateVariability" style="margin-bottom:16px">
+      <p class="label">Módulo climático · ENOS · IOD · MJO · SAM · SIS</p>
+      <h2>Teleconexiones y Variabilidad Climática — Argentina y NEA</h2>
+      <p id="cvMeta" class="map-note">Cargando módulo de teleconexiones...</p>
+      <div id="cvCards" class="cv-cards"></div>
+      <p class="map-caption" style="padding-left:0;padding-right:0;border-top:0">Cada tarjeta muestra la fecha del dato observado, que no es la fecha de descarga. Estados: Actualizado (descargado en esta corrida y vigente), Histórico (la fuente falló y se usa el último archivo válido), Vencido (el último dato supera la antigüedad admitida), Error, Pendiente. Los colores identifican el estado del dato, no si una fase es favorable o desfavorable.</p>
+    </section>
+
+    <section class="grid map-grid" id="cvCharts">
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>ENOS · Niño 3.4 semanal, RONI y probabilidades oficiales</h2>
+            <p id="cvEnsoNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">índice</span>
+        </div>
+        <img id="cvEnsoChart" src="../public/maps/cv_enso_latest.png" alt="Serie semanal Niño 3.4, RONI trimestral y probabilidades oficiales de la CPC">
+        <p class="map-caption">Valores publicados por NOAA/CPC; el gráfico se genera localmente. Las probabilidades son las oficiales de la CPC, sin recalibrar.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>ENOS · Anomalías relativas de TSM del Pacífico tropical · último mes (figura oficial CPC)</h2>
+            <p id="cvEnsoSstNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">índice</span>
+        </div>
+        <img id="cvEnsoSstMap" src="../public/maps/cv_enso_sst_cpc_latest.gif" alt="Figura oficial de la CPC con anomalías de temperatura superficial del mar del Pacífico tropical">
+        <p class="map-caption">Copia sin modificar de la figura 1 de la Discusión Diagnóstica ENSO de la CPC (dominio público de la NOAA): promedio mensual de anomalías relativas de TSM (OISST v2.1, base 1991–2020). El mes representado figura en la imagen y puede preceder a la fecha de emisión.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>IOD · Dipole Mode Index semanal</h2>
+            <p id="cvIodNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">índice</span>
+        </div>
+        <img id="cvIodChart" src="../public/maps/cv_iod_latest.png" alt="Serie semanal del índice del Dipolo del Océano Índico">
+        <p class="map-caption">Índice semanal de la Oficina de Meteorología de Australia. El umbral de ±0,4 °C exige valores sostenidos para declarar un evento.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>MJO · Diagrama de fases RMM y amplitud</h2>
+            <p id="cvMjoNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">índice</span>
+        </div>
+        <img id="cvMjoChart" src="../public/maps/cv_mjo_latest.png" alt="Diagrama de fases RMM de los últimos 40 días y amplitud de la MJO">
+        <p class="map-caption">Trayectoria observada de los últimos 40 días (cuadrado: inicio; círculo: último dato). El pronóstico de trayectoria no se publica en formato procesable.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>SAM · Índice diario y pronóstico GEFS</h2>
+            <p id="cvSamNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">índice</span>
+        </div>
+        <img id="cvSamChart" src="../public/maps/cv_sam_latest.png" alt="Índice SAM diario y pronóstico por conjunto GEFS">
+        <p class="map-caption">La banda muestra la dispersión del conjunto GEFS (percentiles 10–90), sin calibrar.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>SIS · Índice estandarizado del patrón SIS (CIMA)</h2>
+            <p id="cvSisNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">índice</span>
+        </div>
+        <img id="cvSisChart" src="../public/maps/cv_sis_latest.png" alt="Serie del índice SIS estandarizado publicado por CIMA">
+        <p class="map-caption">Serie publicada por el Portal CLIMAR (CIMA, UBA-CONICET). |SIS| &gt; 1 indica un evento: positivo, rachas lluviosas en el este y nordeste de Argentina; negativo, rachas secas y más cálidas. Los últimos 10 días pueden cambiar por el filtrado.</p>
+      </article>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px">
+      <p class="label">Tabla climática</p>
+      <h2>Estado y perspectiva de los principales forzantes climáticos</h2>
+      <div class="forecast-wrap">
+        <table class="forecast-table cv-table">
+          <thead><tr><th>Indicador</th><th>Estado actual</th><th>Perspectiva</th><th>Posibles efectos en Argentina</th></tr></thead>
+          <tbody id="cvTableRows"><tr><td colspan="4">Cargando...</td></tr></tbody>
+        </table>
+      </div>
+      <div id="cvInterp" class="cv-interp"></div>
+    </section>
+
+    <section class="panel cv-integrated" style="margin-bottom:16px">
+      <p class="label">Síntesis</p>
+      <h2>Diagnóstico Integrado de Variabilidad Climática para el NEA</h2>
+      <div id="cvIntegrated"><p class="muted">Cargando diagnóstico...</p></div>
+    </section>
+
+    <section class="grid map-grid">
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Cobertura del módulo avanzado</h2>
+            <p class="map-note">Auditoría de qué conexiones y entregables ya están cubiertos por gráficos, cuáles son parciales y cuáles faltan.</p>
+            <p id="advancedCoverageDate" class="map-note">Auditoría avanzada: verificando...</p>
+          </div>
+          <span class="muted">auditoría</span>
+        </div>
+        <img id="advancedCoverageMap" src="../public/maps/advanced_module_coverage_latest.png" alt="Matriz de cobertura del modulo avanzado de teleconexiones">
+        <p class="map-caption">
+          La matriz evita sobreinterpretar el tablero: “cubierto” significa que hay dato o gráfico operativo; “parcial” indica proxy o relación sin atribución completa; “pendiente” requiere nuevas fuentes o metodología.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Inventario de fuentes · 17 conexiones</h2>
+            <p class="map-note">Verificación automática de fuentes exactas, frescura y faltantes para las conexiones parciales o pendientes del módulo de teleconexiones.</p>
+            <p id="teleconnectionSourceInventoryDate" class="map-note">Inventario de fuentes: verificando...</p>
+          </div>
+          <span class="muted">fuentes</span>
+        </div>
+        <img id="teleconnectionSourceInventoryMap" src="../public/maps/teleconnection_source_inventory_latest.png" alt="Inventario de fuentes para 17 conexiones climaticas pendientes o parciales">
+        <p class="map-caption">
+          Este panel separa disponibilidad de datos, vigencia y metodología. Una fuente accesible no implica relación física demostrada ni capacidad predictiva: los vínculos deben validarse con estacionalidad, rezagos, controles estadísticos y evidencia científica.
+        </p>
+      </article>
+    </section>
+
+    <section class="panel scale-head" id="escala-medio">
+      <p class="label">Medio</p>
+      <h2>Escala media · Sudamérica</h2>
+      <p class="map-note">Circulación en altura, chorro, agua precipitable, transporte de humedad y ríos atmosféricos sobre Sudamérica, Argentina y la Cuenca del Plata.</p>
+    </section>
+
+    <section class="grid map-grid">
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Sudamérica y Pacífico adyacente</h2>
+            <p class="map-note">Incluye Niño 3.4 como referencia climática y Argentina resaltada.</p>
+            <p id="southAmericaMapDate" class="map-note">Datos del mapa: verificando...</p>
+          </div>
+          <span class="muted">10^6 m2 s-1</span>
+        </div>
+        <img id="contextMap" src="../public/maps/vp200_south_america_latest.png" alt="Mapa de potencial de velocidad a 200 hPa sobre Sudamerica, Pacifico adyacente y region Nino 3.4">
+        <p class="map-caption">
+          Valores negativos de chi a 200 hPa suelen asociarse con divergencia anomala en altura; valores positivos suelen asociarse con convergencia anomala en altura. No debe inferirse precipitacion directa sin analizar OLR, humedad, viento en capas bajas y precipitacion prevista.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Agua precipitable total: Sudamérica y Pacífico Niño 3.4</h2>
+            <p class="map-note">Contenido total de agua en la columna atmosferica a partir de ERA5/Copernicus.</p>
+            <p id="tcwMapDate" class="map-note">Mapa TCW pendiente: falta archivo ERA5 NetCDF valido.</p>
+          </div>
+          <span class="muted">kg/m2</span>
+        </div>
+        <img id="tcwMap" src="../public/maps/tcw_south_america_pacific_nino34_latest.png" alt="Mapa ERA5 de agua precipitable total sobre Sudamerica, Pacifico y region Nino 3.4" hidden>
+        <div id="tcwPlaceholder" class="map-placeholder">Mapa TCW pendiente: falta archivo ERA5 NetCDF valido.</div>
+        <p class="map-caption">
+          El agua precipitable total indica cuanta agua contiene la columna atmosferica; 1 kg/m2 equivale aproximadamente a 1 mm. Valores altos favorecen ambientes humedos, pero la precipitacion tambien requiere ascenso, convergencia, inestabilidad y forzantes regionales.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Corriente en chorro · 300 hPa</h2>
+            <p class="map-note">Pronostico NOAA GFS 0.25° via NOMADS para Sudamerica, Pacifico y Atlantico adyacentes.</p>
+            <p id="jetStreamMapDate" class="map-note">Datos del mapa: verificando...</p>
+          </div>
+          <span class="muted">km/h</span>
+        </div>
+        <img id="jetStreamMap" src="../public/maps/jet_stream_300hpa_latest.png" alt="Mapa de corriente en chorro a 300 hPa sobre Sudamerica y oceanos adyacentes">
+        <p class="map-caption">
+          El sombreado muestra la velocidad del viento a 300 hPa, las isotacas marcan nucleos intensos del jet y las lineas con flecha indican la direccion del flujo. Este producto ayuda a ubicar maximos de viento en altura, vaguadas, dorsales y regiones favorables a divergencia o acoplamiento dinamico.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Animación jet 300 hPa · 72 h cada 3 h</h2>
+            <p class="map-note">Evolución pronosticada NOAA GFS 0.25° via NOMADS, desde la última corrida disponible.</p>
+            <p id="jetStreamAnimationDate" class="map-note">Datos de la animacion: verificando...</p>
+          </div>
+          <span class="muted">GIF</span>
+        </div>
+        <img id="jetStreamAnimation" src="../public/maps/jet_stream_300hpa_3days_latest.gif" alt="Animacion de corriente en chorro a 300 hPa cada 3 horas">
+        <div id="jetStreamAnimationFallback" class="map-placeholder" hidden>La animación del jet no está disponible. Vuelve a ejecutar el modelo para regenerarla.</div>
+        <p class="map-caption">
+          La animacion muestra la posicion e intensidad del jet subtropical y polar en intervalos de 3 horas. Es un pronostico dinamico: debe interpretarse junto con altura geopotencial, divergencia en altura, sistemas frontales, humedad y precipitacion prevista.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Transporte de humedad · Pacífico y Argentina</h2>
+            <p class="map-note">Flujo integrado de vapor de agua como contexto para posibles aportes hacia Sudamerica.</p>
+            <p id="moistureMapDate" class="map-note">Datos del mapa: verificando...</p>
+          </div>
+          <span class="muted">kg m-1 s-1</span>
+        </div>
+        <img id="moistureMap" src="../public/maps/moisture_transport_latest.png" alt="Mapa de transporte integrado de vapor de agua sobre Pacifico, Sudamerica y Argentina">
+        <p class="map-caption">
+          El sombreado muestra la magnitud del transporte integrado de vapor de agua y las flechas indican la direccion dominante del flujo. Un corredor dirigido hacia Argentina sugiere mayor disponibilidad de humedad, pero no implica lluvia por si solo: debe analizarse junto con ascenso, frentes, inestabilidad, OLR y precipitacion prevista.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Animación humedad · 3 corridas recientes (pronóstico +24–48 h)</h2>
+            <p class="map-note">Evolución diaria del transporte integrado de vapor de agua sobre el Pacífico y Sudamérica.</p>
+            <p id="moistureAnimationDate" class="map-note">Datos de la animacion: verificando...</p>
+          </div>
+          <span class="muted">GIF</span>
+        </div>
+        <img id="moistureAnimation" src="../public/maps/moisture_transport_3days_latest.gif" alt="Animacion de transporte integrado de vapor de agua pronosticado en tres corridas recientes">
+        <p class="map-caption">
+          La animacion compara corridas diarias recientes con la misma escala de colores. Cada cuadro es un pronóstico a +24–48 h de su corrida, no un análisis ni una observación. Sirve para seguir si el corredor de humedad se mantiene, se desplaza o se debilita antes de llegar a Argentina.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Foco regional · Argentina</h2>
+            <p class="map-note">Detalle territorial para estadisticas e interpretacion nacional.</p>
+            <p id="argentinaMapDate" class="map-note">Datos del mapa: verificando...</p>
+          </div>
+          <span class="muted">10^6 m2 s-1</span>
+        </div>
+        <img id="argentinaMap" src="../public/maps/vp200_argentina_latest.png" alt="Mapa de potencial de velocidad a 200 hPa sobre Argentina">
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Ríos atmosféricos y SALLJ · Cuenca del Plata</h2>
+            <p class="map-note">Diagnóstico de IVT y viento 850 hPa con foco en NEA, Paraguay, Uruguay y sur de Brasil.</p>
+            <p id="arSalljMapDate" class="map-note">Datos del monitor: verificando...</p>
+          </div>
+          <span class="muted">kg m⁻¹ s⁻¹ / km/h</span>
+        </div>
+        <img id="arSalljMap" src="../public/maps/ar_sallj_diagnostic_latest.png" alt="Diagnostico de rios atmosfericos y SALLJ para Cuenca del Plata">
+        <p class="map-caption">
+          El sombreado y contornos negros muestran IVT; los contornos naranja-rojo muestran viento en 850 hPa como aproximación de SALLJ. La categoría AR indicada es potencial por magnitud: para clasificar evento se requiere duración, geometría y persistencia.
+        </p>
+      </article>
+    </section>
+
+    <section class="grid content">
+      <article class="panel">
+        <p class="label">Lectura rapida</p>
+        <h2>Interpretacion</h2>
+        <ul id="interpretation">
+          <li>Cargando datos locales.</li>
+        </ul>
+      </article>
+      <article class="panel">
+        <p class="label">Estado tecnico</p>
+        <h2>Metricas Argentina</h2>
+        <div id="metrics"></div>
+      </article>
+    </section>
+
+    <section class="panel scale-head" id="escala-micro">
+      <p class="label">Micro</p>
+      <h2>Escala micro · Análisis del Chaco y Resistencia</h2>
+      <p class="map-note">SALLJ-SACZ, chorro y agua precipitable sobre el NEA; origen de la humedad que llega a Resistencia, frente frío, estructura vertical y pronóstico puntual.</p>
+    </section>
+
+    <section class="grid map-grid">
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Diagnóstico SALLJ-SACZ · NEA y Cuenca del Plata</h2>
+            <p class="map-note">Viento 850 hPa, IVT y convergencia aproximada de humedad para vigilar acoplamiento SALLJ, SACZ y NEA.</p>
+            <p id="salljSaczMapDate" class="map-note">Datos del diagnóstico: verificando...</p>
+          </div>
+          <span class="muted">850 hPa / IVT</span>
+        </div>
+        <div class="map-head"><strong>Transporte integrado de vapor (IVT)</strong><span class="muted">kg m⁻¹ s⁻¹</span></div>
+        <img id="salljSaczIvtMap" src="../public/maps/sallj_sacz_ivt_latest.png" alt="Transporte integrado de vapor de agua y dirección del flujo">
+        <p class="map-caption"><strong>Qué muestra:</strong> intensidad y dirección del transporte de vapor integrado en la columna. <strong>Interpretación:</strong> corredores intensos indican mayor transporte de humedad; requieren convergencia y ascenso para producir lluvia.</p>
+        <div class="map-head"><strong>Viento a 850 hPa · referencia SALLJ</strong><span class="muted">km/h</span></div>
+        <img id="salljSaczWindMap" src="../public/maps/sallj_sacz_wind850_latest.png" alt="Velocidad del viento a 850 hPa en kilometros por hora">
+        <p class="map-caption"><strong>Qué muestra:</strong> rapidez del viento en niveles bajos y área de referencia del SALLJ. <strong>Interpretación:</strong> el umbral de rapidez es solo un criterio; para diagnosticar SALLJ también se necesitan dirección norte y cizalladura vertical.</p>
+        <div class="map-head"><strong>Convergencia del transporte de humedad</strong><span class="muted">kg m⁻² s⁻¹</span></div>
+        <img id="salljSaczConvergenceMap" src="../public/maps/sallj_sacz_convergence_latest.png" alt="Convergencia aproximada del transporte integrado de vapor">
+        <p class="map-caption"><strong>Qué muestra:</strong> convergencia aproximada de IVT, con valores positivos donde el flujo tiende a concentrarse. <strong>Interpretación:</strong> la convergencia favorece ascenso, pero no representa lluvia y no confirma actividad SACZ sin OLR y precipitación.</p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Corriente en chorro · NEA y sur de Brasil · 300 hPa</h2>
+            <p class="map-note">Ampliación regional del mismo pronóstico NOAA GFS 0.25° usado en el mapa continental.</p>
+            <p id="jetStreamNeaMapDate" class="map-note">Datos del mapa regional: verificando...</p>
+          </div>
+          <span class="muted">km/h</span>
+        </div>
+        <img id="jetStreamNeaMap" src="../public/maps/jet_stream_300hpa_nea_latest.png" alt="Corriente en chorro a 300 hPa sobre el NEA argentino y sur de Brasil, en kilometros por hora">
+        <p class="map-caption">El sombreado muestra rapidez del viento en km/h, las líneas marcan isotacas y las flechas la dirección del flujo. Permite ubicar el chorro subtropical y sus máximos sobre el NEA, Paraguay, Uruguay y el sur de Brasil.</p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Agua precipitable total · NEA Argentina</h2>
+            <p class="map-note">Zoom regional para Chaco, Corrientes, Formosa, Misiones y entorno hidrometeorologico cercano.</p>
+            <p id="tcwNeaMapDate" class="map-note">Datos del mapa: verificando...</p>
+          </div>
+          <span class="muted">kg/m2</span>
+        </div>
+        <img id="tcwNeaMap" src="../public/maps/tcw_nea_argentina_latest.png" alt="Mapa de agua precipitable total centrado en el NEA de Argentina">
+        <p class="map-caption">
+          Este zoom ayuda a ubicar corredores de mayor humedad disponibles sobre el NEA y paises vecinos. Valores altos de agua precipitable pueden favorecer conveccion si coinciden con ascenso, convergencia, inestabilidad y forzantes dinamicos.
+        </p>
+      </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Isolíneas de agua precipitable · NEA Argentina</h2>
+            <p class="map-note">Lineas de igual agua precipitable en mm equivalentes, derivadas del mismo campo TCW regional.</p>
+            <p id="tcwNeaIsohyetsDate" class="map-note">Datos del mapa: verificando...</p>
+          </div>
+          <span class="muted">mm</span>
+        </div>
+        <img id="tcwNeaIsohyetsMap" src="../public/maps/tcw_nea_isohyets_latest.png" alt="Mapa de isolíneas de agua precipitable centrado en el NEA de Argentina">
+        <p class="map-caption">
+          Las isolíneas (no son isohietas) muestran valores equivalentes de agua precipitable en columna cada 5 mm. No representan lluvia observada ni prevista: indican humedad disponible y deben interpretarse junto con ascenso, convergencia, inestabilidad y precipitacion prevista.
+        </p>
+      </article>
+    </section>
+
+    <section class="panel" id="moistureOrigin" style="margin-bottom:16px">
+      <p class="label">Módulo sinóptico · Resistencia, Chaco (27,45° S; 58,99° O)</p>
+      <h2>¿De dónde viene la humedad que puede producir lluvia en Resistencia?</h2>
+      <p id="moMeta" class="map-note">Cargando módulo...</p>
+      <p class="map-caption" style="padding-left:0;padding-right:0;border-top:0">Datos reales del modelo NOAA GFS (0,5°): los análisis de las últimas 72 h sirven para las trayectorias y la evolución observada, y el pronóstico del último ciclo hasta +48 h para el frente y la lluvia. Las trayectorias reconstruyen el movimiento estimado del aire y no identifican por sí solas dónde se evaporó el agua. Los frentes se detectan con un algoritmo y no equivalen a un análisis sinóptico oficial.</p>
+    </section>
+
+    <section class="grid map-grid" id="moCharts">
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Origen y transporte de humedad hacia Resistencia — Evolución sinóptica · Sudamérica</h2>
+            <p id="moSynopticSaNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">GFS</span>
+        </div>
+        <img id="moSynopticSa" src="../public/maps/humedad_resistencia_sudamerica_latest.gif" alt="Animación de agua precipitable, viento en 850 hPa, transporte integrado de vapor, frentes y trayectorias sobre Sudamérica">
+        <p class="map-caption">Sombreado: agua precipitable (mm). Gris: líneas de corriente del viento en 850 hPa. Flechas marrones: transporte integrado de vapor (kg m⁻¹ s⁻¹). Puntos de color: posición estimada, en cada cuadro de análisis, del aire que llega a Resistencia a 500, 1500 y 3000 m. Primero se muestran los análisis y luego el pronóstico.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Origen y transporte de humedad · vista ampliada NEA</h2>
+            <p id="moSynopticNeaNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">GFS</span>
+        </div>
+        <img id="moSynopticNea" src="../public/maps/humedad_resistencia_nea_latest.gif" alt="Animación ampliada sobre el NEA de humedad, viento, transporte de vapor y frentes">
+        <p class="map-caption">Misma información que el mapa regional, centrada en el NEA, Paraguay y el sur de Brasil.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>¿Por dónde pasó el aire húmedo antes de llegar a Resistencia?</h2>
+            <p id="moTrajectoriesNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">GFS</span>
+        </div>
+        <img id="moTrajectories" src="../public/maps/trayectorias_resistencia_latest.png" alt="Trayectorias retrógradas de masas de aire que llegan a Resistencia, con presión y humedad específica a lo largo del recorrido">
+        <p class="map-caption">Trayectorias de masas de aire, no origen exacto de la lluvia. Atravesar la Amazonia, por ejemplo, no demuestra que la humedad se haya evaporado allí. Las líneas finas parten de puntos desplazados ±0,5° y muestran la sensibilidad a las condiciones iniciales.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Avance del frente frío e interacción con la humedad sobre el NEA</h2>
+            <p id="moFrontNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">GFS</span>
+        </div>
+        <img id="moFront" src="../public/maps/frente_frio_nea_latest.gif" alt="Animación de temperatura en 850 hPa, presión, viento, convergencia de humedad, precipitación pronosticada y frentes">
+        <p class="map-caption">Azul con triángulos: frente frío detectado por el algoritmo. Rojo: cálido. Violeta discontinuo: estacionario. La convergencia de humedad (verde) es un diagnóstico, no lluvia. La precipitación aparece solo en los cuadros de pronóstico.</p>
+      </article>
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Estructura vertical de la atmósfera durante el ingreso del frente</h2>
+            <p id="moSectionNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">GFS</span>
+        </div>
+        <img id="moSection" src="../public/maps/corte_vertical_resistencia_latest.png" alt="Corte vertical por Resistencia con humedad relativa, temperatura potencial equivalente, movimiento vertical y viento">
+        <p class="map-caption">Corte orientado de forma perpendicular al frente frío detectado más cercano. Si no hay frente, sigue la dirección suroeste–noreste. Permite ver si el aire húmedo asciende sobre una masa más fría. Son campos diagnósticos del modelo, no nubes ni lluvia observadas.</p>
+      </article>
+    </section>
+
+    <section class="panel cv-integrated" style="margin-bottom:16px">
+      <p class="label">Síntesis automática basada en reglas verificables</p>
+      <h2>Interpretación sinóptica para Resistencia</h2>
+      <div id="moInterp"><p class="muted">Cargando interpretación...</p></div>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px">
+      <p class="label">Pronóstico local · horizonte 3 días</p>
+      <h2>Resistencia · precipitación y tiempo esperado</h2>
+      <p id="resistenciaForecastMeta" class="map-note">Consultando pronóstico por conjuntos...</p>
+      <div class="forecast-wrap">
+        <table class="forecast-table">
+          <thead><tr><th>Día</th><th>Lluvia gran escala (mm)</th><th>Precip. total (mm)</th><th>Prob. precip.</th><th>Horas con precip.</th><th>Temp. mín/máx (°C)</th><th>Viento / ráfagas (km/h)</th></tr></thead>
+          <tbody id="resistenciaForecastRows"><tr><td colspan="7">Cargando pronóstico...</td></tr></tbody>
+        </table>
+      </div>
+      <p id="resistenciaForecastNote" class="map-caption" style="padding-left:0;padding-right:0;border-top:0">“Lluvia gran escala” es la lluvia estratiforme del modelo y excluye los chaparrones convectivos; la precipitación total (destacada) incluye lluvia de gran escala, chaparrones y otras formas, y es el acumulado a usar. La probabilidad diaria procede del conjunto de pronósticos. Los mapas de circulación y humedad aportan contexto y no determinan por sí solos los milímetros.</p>
+    </section>
+
+    <footer>
+      Archivo local independiente. Datos desde <code>../public/data/latest.json</code>; imagenes desde <code>../public/maps/</code>.
+    </footer>
+  </main>
+
+  <script>
+    const button = document.getElementById("themeButton");
+    const runButton = document.getElementById("runButton");
+    const runStatus = document.getElementById("runStatus");
+    const dbStatus = document.getElementById("dbStatus");
+    const logLink = document.getElementById("logLink");
+
+    // ---- Modo nube (GitHub Pages, 2026-12-13). En la PC (localhost o archivo) todo sigue igual.
+    const CLOUD_MODE = location.hostname.endsWith(".github.io");
+    const REPO = document.querySelector('meta[name="vp200-repo"]')?.content || "";
+    const ACTIONS_URL = `https://github.com/${REPO}/actions/workflows/actualizar.yml`;
+    const RUN_LABEL = CLOUD_MODE ? "Correr en GitHub" : "Correr modelo";
+    if (CLOUD_MODE) runButton.textContent = RUN_LABEL;
+
+    async function loadCloudRunStatus() {
+      try {
+        const response = await fetch(`../public/data/estado_corrida.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const st = await response.json();
+        const fecha = st.finalizado_utc ? formatDateTime(st.finalizado_utc) : "fecha desconocida";
+        const fallidos = (st.pasos_fallidos || []).length ? ` Pasos con error: ${st.pasos_fallidos.join(", ")}.` : "";
+        const pendientes = Object.entries(st.pasos || {}).filter(([, v]) => String(v).startsWith("omitido")).map(([k]) => k);
+        runStatus.textContent = `Última corrida en GitHub: ${fecha} (${st.resultado || "sin dato"}).${fallidos}${pendientes.length ? " Pendiente: " + pendientes.join(", ") + "." : ""} Se actualiza sola una vez por día.`;
+      } catch (error) {
+        runStatus.textContent = "Versión en GitHub: todavía no hay datos de la última corrida.";
+      }
+      logLink.innerHTML = "";
+      const anchor = document.createElement("a");
+      anchor.href = ACTIONS_URL;
+      anchor.textContent = "Ver corridas en GitHub";
+      anchor.target = "_blank";
+      anchor.rel = "noopener";
+      logLink.appendChild(anchor);
+    }
+    const stored = localStorage.getItem("vp200-local-theme");
+    const systemDark = matchMedia("(prefers-color-scheme: dark)").matches;
+    let theme = stored || (systemDark ? "dark" : "light");
+
+    function applyTheme(nextTheme) {
+      theme = nextTheme;
+      document.documentElement.dataset.theme = theme;
+      localStorage.setItem("vp200-local-theme", theme);
+      button.textContent = theme === "dark" ? "Claro" : "Oscuro";
+    }
+
+    function formatDateTime(value) {
+      if (!value) return "Pendiente";
+      // Auditoria 2026-11-17: las fechas sin zona del proyecto (p. ej. init ECMWF "2026-11-17T00:00") estan en UTC;
+      // sin esto el navegador las tomaba como hora local y mostraba +3 h.
+      const text = String(value);
+      const naive = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text);
+      const date = new Date(naive ? `${text}Z` : text);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleString("es-AR", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+        timeZone: "UTC",
+        timeZoneName: "short"
+      });
+    }
+
+    function formatDateRange(period) {
+      if (!period || (!period.start && !period.end)) return "Pendiente";
+      const start = period.start ? period.start.slice(0, 10) : "?";
+      const end = period.end ? period.end.slice(0, 10) : "?";
+      return start === end ? start : `${start} a ${end}`;
+    }
+
+    function metricValue(metric) {
+      if (metric.value === null || metric.value === undefined || Number.isNaN(Number(metric.value))) {
+        return "Pendiente";
+      }
+      const value = Number(metric.value).toLocaleString("es-AR", { maximumFractionDigits: 2 });
+      return metric.unit ? `${value} ${metric.unit}` : value;
+    }
+
+    function setList(id, items) {
+      const node = document.getElementById(id);
+      node.innerHTML = "";
+      for (const item of items || []) {
+        const li = document.createElement("li");
+        li.textContent = item;
+        node.appendChild(li);
+      }
+    }
+
+    function cacheBust(path) {
+      const separator = path.includes("?") ? "&" : "?";
+      return `${path}${separator}v=${Date.now()}`;
+    }
+
+    function refreshSouthAmericaMap() {
+      document.getElementById("contextMap").src = cacheBust("../public/maps/vp200_south_america_latest.png");
+    }
+
+    function refreshTcwMap() {
+      const map = document.getElementById("tcwMap");
+      if (!map.hidden) map.src = cacheBust("../public/maps/tcw_south_america_pacific_nino34_latest.png");
+    }
+
+    function refreshTcwNeaMap() {
+      document.getElementById("tcwNeaMap").src = cacheBust("../public/maps/tcw_nea_argentina_latest.png");
+    }
+
+    function refreshTcwNeaIsohyetsMap() {
+      document.getElementById("tcwNeaIsohyetsMap").src = cacheBust("../public/maps/tcw_nea_isohyets_latest.png");
+    }
+
+    function refreshArgentinaMap() {
+      document.getElementById("argentinaMap").src = cacheBust("../public/maps/vp200_argentina_latest.png");
+    }
+
+    function refreshMoistureMap() {
+      document.getElementById("moistureMap").src = cacheBust("../public/maps/moisture_transport_latest.png");
+    }
+
+    function refreshMoistureAnimation() {
+      document.getElementById("moistureAnimation").src = cacheBust("../public/maps/moisture_transport_3days_latest.gif");
+    }
+
+    function refreshTeleconnectionsMap() {
+      document.getElementById("teleconnectionsMap").src = cacheBust("../public/maps/teleconnections_enso_sam_latest.png");
+    }
+
+    function refreshArSalljMap() {
+      document.getElementById("arSalljMap").src = cacheBust("../public/maps/ar_sallj_diagnostic_latest.png");
+    }
+
+    function refreshSalljSaczMap() {
+      document.getElementById("salljSaczIvtMap").src = cacheBust("../public/maps/sallj_sacz_ivt_latest.png");
+      document.getElementById("salljSaczWindMap").src = cacheBust("../public/maps/sallj_sacz_wind850_latest.png");
+      document.getElementById("salljSaczConvergenceMap").src = cacheBust("../public/maps/sallj_sacz_convergence_latest.png");
+    }
+
+    function refreshCompoundRiskMap() {
+      document.getElementById("compoundRiskMap").src = cacheBust("../public/maps/compound_risk_matrix_latest.png");
+    }
+
+    function refreshAdvancedNetworkMap() {
+      document.getElementById("advancedNetworkMap").src = cacheBust("../public/maps/advanced_teleconnection_network_latest.png");
+    }
+
+    function refreshAdvancedCoverageMap() {
+      document.getElementById("advancedCoverageMap").src = cacheBust("../public/maps/advanced_module_coverage_latest.png");
+    }
+
+    function refreshTeleconnectionSourceInventoryMap() {
+      document.getElementById("teleconnectionSourceInventoryMap").src = cacheBust("../public/maps/teleconnection_source_inventory_latest.png");
+    }
+
+    function refreshJetStreamMap() {
+      document.getElementById("jetStreamMap").src = cacheBust("../public/maps/jet_stream_300hpa_latest.png");
+    }
+
+    function refreshJetStreamNeaMap() {
+      document.getElementById("jetStreamNeaMap").src = cacheBust("../public/maps/jet_stream_300hpa_nea_latest.png");
+    }
+
+    function refreshJetStreamAnimation() {
+      document.getElementById("jetStreamAnimation").src = cacheBust("../public/maps/jet_stream_300hpa_3days_latest.gif");
+    }
+
+    function render(data, bustImages = false) {
+      const ready = data.status === "ready";
+      const partial = data.status === "partial";
+      const statusPill = document.getElementById("statusPill");
+      statusPill.textContent = ready ? "Producto actualizado" : partial ? "Mapas actualizados" : "Producto pendiente";
+      statusPill.className = `pill ${ready || partial ? "ready" : "pending"}`;
+
+      document.getElementById("initialization").textContent = formatDateTime(data.initialization);
+      document.getElementById("source").textContent = data.source || "Fuente pendiente";
+      document.getElementById("validPeriod").textContent = formatDateRange(data.validPeriod);
+      document.getElementById("aggregation").textContent = data.validPeriod?.aggregation || "Agregacion pendiente";
+      document.getElementById("generatedAt").textContent = data.generatedAt
+        ? `Actualizado ${formatDateTime(data.generatedAt)}`
+        : "Esperando primera actualizacion";
+
+      const southAmericaMap = data.maps?.southAmerica || data.maps?.context;
+      if (southAmericaMap) {
+        const src = `..${southAmericaMap}`;
+        document.getElementById("contextMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const tcwMap = data.maps?.tcwSouthAmerica;
+      if (tcwMap) {
+        const src = `..${tcwMap}`;
+        document.getElementById("tcwMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const tcwNeaMap = data.maps?.tcwNeaArgentina;
+      if (tcwNeaMap) {
+        const src = `..${tcwNeaMap}`;
+        document.getElementById("tcwNeaMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const tcwNeaIsohyetsMap = data.maps?.tcwNeaIsohyets;
+      if (tcwNeaIsohyetsMap) {
+        const src = `..${tcwNeaIsohyetsMap}`;
+        document.getElementById("tcwNeaIsohyetsMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const argentinaFocusMap = data.maps?.argentinaFocus || data.maps?.argentina;
+      if (argentinaFocusMap && !argentinaFocusMap.includes("vp200_forecast_chi_real_ecmwf_20260823")) {
+        const src = `..${argentinaFocusMap}`;
+        document.getElementById("argentinaMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const moistureMap = data.maps?.moistureTransport;
+      if (moistureMap) {
+        const src = `..${moistureMap}`;
+        document.getElementById("moistureMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const moistureAnimation = data.maps?.moistureTransportAnimation;
+      if (moistureAnimation) {
+        const src = `..${moistureAnimation}`;
+        document.getElementById("moistureAnimation").src = bustImages ? cacheBust(src) : src;
+      }
+      const teleconnectionsMap = data.maps?.teleconnectionsEnsoSam;
+      if (teleconnectionsMap) {
+        const src = `..${teleconnectionsMap}`;
+        document.getElementById("teleconnectionsMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const arSalljMap = data.maps?.arSalljDiagnostic;
+      if (arSalljMap) {
+        const src = `..${arSalljMap}`;
+        document.getElementById("arSalljMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const salljSaczMap = data.maps?.salljSaczDiagnostic;
+      if (salljSaczMap) {
+        const src = `..${salljSaczMap}`;
+        // Auditoria 2026-11-17: la seccion SALLJ-SACZ usa tres imagenes (IVT, viento 850, convergencia) y no tiene #salljSaczMap;
+        // sin esta guarda render() fallaba y el tablero mostraba "No se pudo leer latest.json".
+        const salljSaczImg = document.getElementById("salljSaczMap");
+        if (salljSaczImg) salljSaczImg.src = bustImages ? cacheBust(src) : src;
+      }
+      const compoundRiskMap = data.maps?.compoundRiskMatrix;
+      if (compoundRiskMap) {
+        const src = `..${compoundRiskMap}`;
+        document.getElementById("compoundRiskMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const advancedNetworkMap = data.maps?.advancedTeleconnectionNetwork;
+      if (advancedNetworkMap) {
+        const src = `..${advancedNetworkMap}`;
+        document.getElementById("advancedNetworkMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const advancedCoverageMap = data.maps?.advancedModuleCoverage;
+      if (advancedCoverageMap) {
+        const src = `..${advancedCoverageMap}`;
+        document.getElementById("advancedCoverageMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const teleconnectionSourceInventoryMap = data.maps?.teleconnectionSourceInventory;
+      if (teleconnectionSourceInventoryMap) {
+        const src = `..${teleconnectionSourceInventoryMap}`;
+        document.getElementById("teleconnectionSourceInventoryMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const jetStreamMap = data.maps?.jetStream300;
+      if (jetStreamMap) {
+        const src = `..${jetStreamMap}`;
+        document.getElementById("jetStreamMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const jetStreamNeaMap = data.maps?.jetStream300Nea;
+      if (jetStreamNeaMap) {
+        const src = `..${jetStreamNeaMap}`;
+        document.getElementById("jetStreamNeaMap").src = bustImages ? cacheBust(src) : src;
+      }
+      const jetStreamAnimation = data.maps?.jetStream300Animation;
+      if (jetStreamAnimation) {
+        const src = `..${jetStreamAnimation}`;
+        document.getElementById("jetStreamAnimation").src = bustImages ? cacheBust(src) : src;
+      }
+
+      setList("interpretation", [data.argentina?.summary, ...(data.interpretation || [])].filter(Boolean));
+
+      const metrics = document.getElementById("metrics");
+      metrics.innerHTML = "";
+      for (const metric of data.argentina?.metrics || []) {
+        const row = document.createElement("div");
+        row.className = "metric";
+        const label = document.createElement("span");
+        const value = document.createElement("strong");
+        label.textContent = metric.label;
+        value.textContent = metricValue(metric);
+        row.append(label, value);
+        metrics.appendChild(row);
+      }
+    }
+
+    async function loadLatest(bustImages = false) {
+      try {
+        const response = await fetch("../public/data/latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        render(await response.json(), bustImages);
+      } catch (error) {
+        render({
+          status: "pending",
+          source: "No se pudo leer latest.json",
+          argentina: {
+            summary: "La pagina local abrio, pero no pudo cargar el archivo de datos. Si el navegador bloquea fetch sobre archivos locales, abre la pagina desde un servidor local simple.",
+            metrics: []
+          },
+          interpretation: ["El mapa fijo queda visible como referencia provisional."]
+        });
+      }
+    }
+
+
+
+    // ---- Modulo origen de humedad y frentes hacia Resistencia (2026-11-18)
+    async function loadMoistureOrigin(bustImages = false) {
+      const meta = document.getElementById("moMeta");
+      try {
+        const response = await fetch(`../public/data/moisture_origin_latest.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const d = await response.json();
+        const missing = (d.missingAnalyses || []).length ? ` Análisis faltantes: ${d.missingAnalyses.length}.` : "";
+        meta.textContent = `${d.status}. Ciclo GFS ${formatDateTime(d.init)}; análisis ${formatDateTime(d.analysisPeriod?.from)} → ${formatDateTime(d.analysisPeriod?.to)}; pronóstico hasta ${formatDateTime(d.forecastPeriod?.to)}. Generado ${formatDateTime(d.generatedAt)}.${missing}`;
+        const ids = { moSynopticSa: d.images?.synopticSouthAmerica, moSynopticNea: d.images?.synopticNea, moTrajectories: d.images?.trajectories, moFront: d.images?.front, moSection: d.images?.section };
+        for (const [id, src] of Object.entries(ids)) {
+          const img = document.getElementById(id);
+          if (img && src) img.src = bustImages ? cacheBust(`..${src}`) : `..${src}`;
+        }
+        const r = d.results || {};
+        const notes = {
+          moSynopticSaNote: `Cuadros: ${(r.frames || []).length} (análisis y pronóstico, cada 6 h).`,
+          moSynopticNeaNote: `Válido de ${formatDateTime(r.frames?.[0]?.valid)} a ${formatDateTime(r.frames?.[(r.frames || []).length - 1]?.valid)}.`,
+          moTrajectoriesNote: `Llegada ${formatDateTime(d.arrivalTime)} · ${d.method?.trajectories || ""}`,
+          moFrontNote: d.frontArrival ? `Frente frío detectado a ≤ 150 km de Resistencia: ${formatDateTime(d.frontArrival.valid)} (${d.frontArrival.kind}).` : "Sin llegada de un frente frío a ≤ 150 km de Resistencia en el período analizado.",
+          moSectionNote: r.section ? `Válido ${formatDateTime(r.section.valid)} · azimut ${Math.round(r.section.azimuth)}° · ascenso máximo ${Number(r.section.maxAscentPaS).toFixed(2)} Pa/s.` : "Sin corte.",
+        };
+        for (const [id, text] of Object.entries(notes)) { const el = document.getElementById(id); if (el) el.textContent = text; }
+        const it = d.interpretation || {};
+        const box = document.getElementById("moInterp");
+        box.replaceChildren();
+        const block = (title, items) => {
+          cvEl(box, "h3", null, title);
+          const ul = cvEl(box, "ul");
+          for (const [label, text] of items) {
+            if (!text) continue;
+            const li = cvEl(ul, "li");
+            if (label) cvEl(li, "strong", null, `${label} `);
+            li.appendChild(document.createTextNode(Array.isArray(text) ? text.join(" · ") : text));
+          }
+        };
+        const o = it.observed || {}, f = it.forecast || {};
+        block("Diagnóstico observado o analizado (análisis GFS)", [
+          ["1. ¿Desde qué regiones se aproxima el aire húmedo?", o.q1Regions],
+          ["2. ¿Qué vientos lo transportan?", o.q2Winds],
+          ["3. ¿A qué niveles?", o.q3Levels],
+          ["7. ¿Hay convergencia de humedad?", o.q7Convergence],
+          ["8. ¿Hay condiciones de ascenso?", o.q8Ascent],
+          ["Aumentos de humedad a lo largo de las trayectorias (indicador, no atribución):", o.uptakes],
+        ]);
+        block("Pronóstico meteorológico (GFS)", [
+          ["4. ¿Existe un frente frío identificado?", f.q4Front],
+          ["5. ¿Desde qué dirección avanza?", f.q5Direction],
+          ["6. ¿Cuándo podría alcanzar Resistencia?", f.q6Arrival],
+          ["9. ¿El modelo pronostica precipitación?", f.q9Precip],
+        ]);
+        block("Interpretación física", [[null, it.physical]]);
+        block("Incertidumbre y limitaciones", [["10.", it.uncertainty], ["No debe inferirse:", it.notInferred]]);
+      } catch (error) {
+        meta.textContent = `Módulo de humedad no disponible (${error.message}). Ejecutá «Correr modelo» para generarlo; si una descarga falla se conservan los productos anteriores con su fecha.`;
+      }
+    }
+
+    // ---- Modulo Teleconexiones y Variabilidad Climatica (2026-11-17)
+    function cvEl(parent, tag, cls, text) {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text !== undefined && text !== null) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    }
+    function cvSlug(status) {
+      return String(status || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    }
+    function cvSources(urls) {
+      const names = (urls || []).map(u => /noaa\.gov/.test(u) ? "NOAA/CPC" : /bom\.gov\.au/.test(u) ? "Bureau of Meteorology (Australia)" : /climar\.cima/.test(u) ? "CIMA (UBA-CONICET)" : /doi\.org/.test(u) ? "Alvarez et al." : u);
+      return [...new Set(names)].join(" · ");
+    }
+    function cvNumber(value, unit) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+      const text = Number(value).toLocaleString("es-AR", { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: "exceptZero" });
+      return unit ? `${text} ${unit}` : text;
+    }
+    async function loadClimateVariability(bustImages = false) {
+      const meta = document.getElementById("cvMeta");
+      try {
+        const response = await fetch(`../public/data/climate_variability_latest.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const ind = data.indicators || {};
+        meta.textContent = `Módulo generado ${formatDateTime(data.generatedAt)}. Fuentes oficiales: NOAA/CPC y Bureau of Meteorology (Australia).`;
+        const cards = document.getElementById("cvCards");
+        cards.replaceChildren();
+        for (const key of ["enso", "iod", "mjo", "sam", "sis"]) {
+          const item = ind[key];
+          if (!item) continue;
+          const card = cvEl(cards, "article", "cv-card");
+          cvEl(card, "p", "cv-name", item.name);
+          cvEl(card, "p", "cv-full", item.fullName);
+          cvEl(card, "strong", "cv-value", cvNumber(item.value, item.unit));
+          if (item.valueLabel) cvEl(card, "p", "cv-label", item.valueLabel + (key === "sam" && item.mean7 !== null && item.mean7 !== undefined ? ` · media 7 días ${cvNumber(item.mean7)}` : ""));
+          cvEl(card, "p", "cv-phase", item.phase);
+          if (key === "enso" && item.officialAlert) cvEl(card, "p", "cv-label", `CPC: ${item.officialAlert}`);
+          if (key === "enso" && item.weeklyValue !== null && item.weeklyValue !== undefined) cvEl(card, "p", "cv-label", `Niño 3.4 semanal ${cvNumber(item.weeklyValue, "°C")} (${item.weeklyDate})`);
+          if (key === "sis" && item.recentEvents) cvEl(card, "p", "cv-label", `Eventos recientes: ${item.recentEvents}`);
+          cvEl(card, "p", "cv-outlook", item.outlook);
+          cvEl(card, "p", "cv-date", item.observationDate ? `Dato observado: ${item.observationLabel || item.observationDate}` : "Dato observado: no disponible");
+          cvEl(card, "span", `cv-status cv-${cvSlug(item.status)}`, item.status);
+          if (item.statusDetail && item.status !== "Actualizado") cvEl(card, "p", "cv-detail", item.statusDetail);
+          cvEl(card, "p", "cv-source", `Fuente: ${cvSources(item.sources)}`);
+        }
+        const images = { cvEnsoChart: ind.enso?.images?.chart, cvEnsoSstMap: ind.enso?.images?.sstMap, cvIodChart: ind.iod?.images?.chart, cvMjoChart: ind.mjo?.images?.chart, cvSamChart: ind.sam?.images?.chart, cvSisChart: ind.sis?.images?.chart };
+        for (const [id, src] of Object.entries(images)) {
+          const img = document.getElementById(id);
+          if (!img) continue;
+          if (src) { img.hidden = false; img.src = bustImages ? cacheBust(`..${src}`) : `..${src}`; } else { img.hidden = true; }
+        }
+        const notes = {
+          cvEnsoNote: ind.enso ? `${ind.enso.status}. RONI ${ind.enso.valueLabel || ""}: ${cvNumber(ind.enso.value)}; probabilidades CPC de ${ind.enso.probabilitiesIssued || "s/d"}.` : "Sin datos.",
+          cvEnsoSstNote: ind.enso?.officialIssued ? `Discusión diagnóstica CPC del ${ind.enso.officialIssued}; próxima: ${ind.enso.nextOfficialUpdate || "s/d"}.` : "Figura oficial no disponible.",
+          cvIodNote: ind.iod ? `${ind.iod.status}. ${ind.iod.observationLabel || ""}: ${cvNumber(ind.iod.value, "°C")}.` : "Sin datos.",
+          cvMjoNote: ind.mjo ? `${ind.mjo.status}. ${ind.mjo.observationDate || ""}: ${ind.mjo.phase}; amplitud ${cvNumber(ind.mjo.value)}.` : "Sin datos.",
+          cvSisNote: ind.sis ? `${ind.sis.status}. ${ind.sis.observationDate || ""}: ${cvNumber(ind.sis.value)} · ${ind.sis.phase}.` : "Sin datos.",
+          cvSamNote: ind.sam ? `${ind.sam.status}. ${ind.sam.observationDate || ""}: ${cvNumber(ind.sam.value)} (media 7 días ${cvNumber(ind.sam.mean7)}).` : "Sin datos.",
+        };
+        for (const [id, text] of Object.entries(notes)) { const el = document.getElementById(id); if (el) el.textContent = text; }
+
+        const rows = document.getElementById("cvTableRows");
+        rows.replaceChildren();
+        for (const row of data.table || []) {
+          const tr = cvEl(rows, "tr");
+          const th = cvEl(tr, "th", null, row.indicator);
+          cvEl(th, "br");
+          cvEl(th, "span", `cv-status cv-${cvSlug(row.status)}`, row.status);
+          cvEl(tr, "td", null, row.current);
+          cvEl(tr, "td", null, row.outlook);
+          cvEl(tr, "td", null, row.effects);
+        }
+        const interp = document.getElementById("cvInterp");
+        interp.replaceChildren();
+        cvEl(interp, "p", "map-note", "Interpretación por indicador. Se distingue el diagnóstico actual, la perspectiva o pronóstico oficial, la asociación climatológica documentada y la incertidumbre.");
+        const labels = [["represents", "Qué representa"], ["current", "Diagnóstico actual"], ["outlook", "Perspectiva / pronóstico oficial"], ["association", "Asociación climatológica documentada"], ["uncertainty", "Incertidumbre"], ["doNotInfer", "Qué no debe inferirse"]];
+        for (const key of ["enso", "iod", "mjo", "sam", "sis"]) {
+          const item = ind[key];
+          if (!item?.interpretation) continue;
+          const det = cvEl(interp, "details");
+          cvEl(det, "summary", null, `${item.name} · ${item.fullName}`);
+          const dl = cvEl(det, "dl");
+          for (const [field, label] of labels) {
+            if (!item.interpretation[field]) continue;
+            cvEl(dl, "dt", null, label);
+            cvEl(dl, "dd", null, item.interpretation[field]);
+          }
+        }
+        const integ = data.integrated || {};
+        const box = document.getElementById("cvIntegrated");
+        box.replaceChildren();
+        cvEl(box, "p", "map-note", `Estación de referencia: ${integ.season || "s/d"} (${integ.month || ""}). Se analizan las asociaciones documentadas para esta época del año.`);
+        const list = cvEl(box, "ul");
+        for (const sig of integ.signals || []) cvEl(list, "li", null, `${sig.indicator} (${sig.timescale}): ${sig.text}`);
+        if (!(integ.signals || []).length) cvEl(list, "li", null, "Sin señales con asociación documentada para la estación.");
+        for (const [label, field] of [["Coherencia entre indicadores", "coherence"], ["Escala subestacional", "subseasonal"], ["Escalas temporales", "timescales"], ["Nivel de confianza", "confidence"], ["Límites del diagnóstico", "limits"]]) {
+          if (!integ[field]) continue;
+          const p = cvEl(box, "p");
+          cvEl(p, "strong", null, `${label}: `);
+          p.appendChild(document.createTextNode(integ[field]));
+        }
+      } catch (error) {
+        meta.textContent = `Módulo de teleconexiones no disponible (${error.message}). Ejecutá «Correr modelo» para generarlo.`;
+        document.getElementById("cvTableRows").innerHTML = '<tr><td colspan="4">Sin datos del módulo.</td></tr>';
+      }
+    }
+
+    async function loadResistenciaForecast() {
+      const body = document.getElementById("resistenciaForecastRows");
+      try {
+        const response = await fetch(`../public/data/resistencia_forecast_latest.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const generatedAt = Date.parse(data.generatedAt || "");
+        if (!Number.isFinite(generatedAt) || Date.now() - generatedAt > 36 * 60 * 60 * 1000) {
+          throw new Error("Pronóstico vencido o sin fecha de actualización");
+        }
+        if (!Array.isArray(data.days) || data.days.length !== 3) {
+          throw new Error("La fuente no entregó tres días de pronóstico");
+        }
+        const fmt = (value, digits = 0) => Number.isFinite(value) ? Number(value).toFixed(digits) : "s/d";
+        body.replaceChildren();
+        for (const day of data.days || []) {
+          const row = document.createElement("tr");
+          const values = [
+            new Date(`${day.date}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit" }),
+            `${fmt(day.rainMm, 1)} mm`,
+            `${fmt(day.precipitationMm, 1)} mm`,
+            `${fmt(day.precipitationProbabilityMaxPct)}%`,
+            `${fmt(day.precipitationHours, 0)} h`,
+            `${fmt(day.temperatureMinC, 1)} / ${fmt(day.temperatureMaxC, 1)}`,
+            `${fmt(day.windMaxKmh)} / ${fmt(day.gustMaxKmh)} km/h`,
+          ];
+          values.forEach((value, index) => {
+            const cell = document.createElement(index === 0 ? "th" : "td");
+            cell.textContent = value;
+            if (index === 2) cell.className = "forecast-rain";
+            row.appendChild(cell);
+          });
+          body.appendChild(row);
+        }
+        document.getElementById("resistenciaForecastMeta").textContent =
+          `Fuente: ${data.source}; actualizado ${formatDateTime(data.generatedAt)}. Punto de grilla: ${Number(data.latitude).toFixed(3)}°, ${Number(data.longitude).toFixed(3)}°.`;
+        document.getElementById("resistenciaForecastNote").textContent = data.modelNote + " " + data.context;
+      } catch (error) {
+        document.getElementById("resistenciaForecastMeta").textContent = "No hay un pronóstico reciente disponible para Resistencia.";
+        body.innerHTML = '<tr><td colspan="7">Pronóstico pendiente; vuelve a ejecutar “Correr modelo”.</td></tr>';
+      }
+    }
+
+    async function loadSouthAmericaMapMetadata() {
+      try {
+        const response = await fetch("../public/maps/vp200_south_america_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const init = meta.init ? meta.init.replace("T", " ") + " UTC" : "no disponible";
+        const valid = meta.valid || "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        const method = meta.method ? (/fallback/i.test(meta.method) ? " Método: solver aproximado (no windspharm), uso indicativo, no resultado final." : ` Método: ${meta.method}.`) : "";
+        document.getElementById("southAmericaMapDate").textContent =
+          `Datos del mapa: init ${init}; validez ${valid}; generado ${generated}.${method}`;
+      } catch (error) {
+        document.getElementById("southAmericaMapDate").textContent =
+          "Datos del mapa: pendiente de generar con GRIB real.";
+      }
+    }
+
+    async function loadTcwMapMetadata() {
+      const image = document.getElementById("tcwMap");
+      const placeholder = document.getElementById("tcwPlaceholder");
+      try {
+        const response = await fetch("../public/maps/tcw_south_america_pacific_nino34_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        if (!meta.image || !meta.valid) throw new Error("metadata incompleta");
+        image.hidden = false;
+        placeholder.hidden = true;
+        image.src = cacheBust("../public/maps/tcw_south_america_pacific_nino34_latest.png");
+        const valid = meta.valid ? meta.valid.replace("T", " ") + " UTC" : "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("tcwMapDate").textContent =
+          `Datos del mapa: valido ${valid}; fuente ${meta.source || "ERA5/Copernicus"}; generado ${generated}.`;
+      } catch (error) {
+        image.hidden = true;
+        placeholder.hidden = false;
+        document.getElementById("tcwMapDate").textContent =
+          "Mapa TCW pendiente: falta archivo ERA5 NetCDF valido.";
+      }
+    }
+
+    async function loadTcwNeaMapMetadata() {
+      try {
+        const response = await fetch("../public/maps/tcw_nea_argentina_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const valid = meta.valid ? meta.valid.replace("T", " ") + " UTC" : "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("tcwNeaMapDate").textContent =
+          `Datos del mapa: valido ${valid}; fuente ${meta.source || "ECMWF Open Data"}; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("tcwNeaMapDate").textContent =
+          "Datos del mapa: pendiente de generar agua precipitable para NEA.";
+      }
+    }
+
+    async function loadTcwNeaIsohyetsMetadata() {
+      try {
+        const response = await fetch("../public/maps/tcw_nea_isohyets_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const valid = meta.valid ? meta.valid.replace("T", " ") + " UTC" : "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("tcwNeaIsohyetsDate").textContent =
+          `Datos del mapa: valido ${valid}; fuente ${meta.source || "ECMWF Open Data"}; intervalo ${meta.interval || "5 mm"}; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("tcwNeaIsohyetsDate").textContent =
+          "Datos del mapa: pendiente de generar isolíneas de agua precipitable para NEA.";
+      }
+    }
+
+    async function loadArgentinaMapMetadata() {
+      try {
+        const response = await fetch("../public/maps/vp200_argentina_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const init = meta.init ? meta.init.replace("T", " ") + " UTC" : "no disponible";
+        const valid = meta.valid || "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        const method = meta.method ? (/fallback/i.test(meta.method) ? " Método: solver aproximado (no windspharm), uso indicativo, no resultado final." : ` Método: ${meta.method}.`) : "";
+        document.getElementById("argentinaMapDate").textContent =
+          `Datos del mapa: init ${init}; validez ${valid}; generado ${generated}.${method}`;
+      } catch (error) {
+        document.getElementById("argentinaMapDate").textContent =
+          "Datos del mapa: pendiente de generar con GRIB real.";
+      }
+    }
+
+    async function loadMoistureMapMetadata() {
+      try {
+        const response = await fetch("../public/maps/moisture_transport_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const init = meta.init ? meta.init.replace("T", " ") + " UTC" : "no disponible";
+        const valid = meta.valid || "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("moistureMapDate").textContent =
+          `Datos del mapa: init ${init}; validez ${valid}; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("moistureMapDate").textContent =
+          "Datos del mapa: pendiente de generar con GRIB real.";
+      }
+    }
+
+    async function loadMoistureAnimationMetadata() {
+      try {
+        const response = await fetch("../public/maps/moisture_transport_3days_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        const inits = Array.isArray(meta.inits) ? meta.inits.filter(Boolean).map(value => value.replace("T", " ")).join("; ") : "no disponible";
+        document.getElementById("moistureAnimationDate").textContent =
+          `Datos de la animacion: corridas ${inits}; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("moistureAnimationDate").textContent =
+          "Datos de la animacion: pendiente de generar con GRIB real.";
+      }
+    }
+
+    async function loadTeleconnectionArMetadata() {
+      try {
+        const response = await fetch("../public/data/teleconnection_ar_monitor_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("teleconnectionsMapDate").textContent =
+          `Datos del monitor: Niño 3.4 ${meta.ninoLatestDate || "s/d"}${meta.ninoStatus === "vencido" ? " (VENCIDO: la fase ENOS no representa condiciones actuales)" : ""}; AAO ${meta.aaoLatestDate || "s/d"}${meta.aaoStatus === "vencido" ? " (VENCIDO)" : ""}; ${meta.ensoPhase || "ENOS s/d"} / ${meta.samPhase || "SAM s/d"}; generado ${generated}.`;
+        document.getElementById("arSalljMapDate").textContent =
+          `Datos del monitor: init ${meta.init ? meta.init.replace("T", " ") + " UTC" : "no disponible"}; validez ${meta.valid || "no disponible"}; IVT Plata ${Math.round(meta.ivtMaxPlata || 0)}; ${meta.arCategoryPlata || "sin categoria"}; generado ${generated}.`;
+        document.getElementById("compoundRiskMapDate").textContent =
+          `Datos del monitor: ${meta.compoundRisk || "sin lectura"}; SALLJ 850 hPa ${Math.round(meta.salljMax850KmhPlata || 0)} km/h; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("teleconnectionsMapDate").textContent =
+          "Datos del monitor: pendiente de generar índices ENOS/SAM.";
+        document.getElementById("arSalljMapDate").textContent =
+          "Datos del monitor: pendiente de generar diagnóstico AR/SALLJ.";
+        document.getElementById("compoundRiskMapDate").textContent =
+          "Datos del monitor: pendiente de generar matriz compuesta.";
+      }
+    }
+
+    async function loadSalljSaczMetadata() {
+      try {
+        const response = await fetch("../public/data/sallj_sacz_diagnostic_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const init = meta.init ? meta.init.replace("T", " ") + " UTC" : "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("salljSaczMapDate").textContent =
+          `Datos del diagnóstico: init ${init}; validez ${meta.valid || "no disponible"}; ${meta.diagnostic || "sin lectura"}; SALLJ ${Math.round(meta.maxSallj850Kmh || 0)} km/h; IVT NEA ${Math.round(meta.maxIvtNea || 0)} kg m⁻¹ s⁻¹; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("salljSaczMapDate").textContent =
+          "Datos del diagnóstico: pendiente de generar SALLJ-SACZ.";
+      }
+    }
+
+    async function loadAdvancedClimateAuditMetadata() {
+      try {
+        const response = await fetch("../public/data/advanced_climate_network_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        const counts = meta.coverageCounts || {};
+        document.getElementById("advancedNetworkDate").textContent =
+          `Auditoría avanzada: ${meta.connectionCount || 0} conexiones representadas; generado ${generated}.`;
+        document.getElementById("advancedCoverageDate").textContent =
+          `Auditoría avanzada: cubierto ${counts.Cubierto || 0}; parcial ${counts.Parcial || 0}; pendiente ${counts.Pendiente || 0}; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("advancedNetworkDate").textContent =
+          "Auditoría avanzada: pendiente de generar red de teleconexiones.";
+        document.getElementById("advancedCoverageDate").textContent =
+          "Auditoría avanzada: pendiente de generar matriz de cobertura.";
+      }
+    }
+
+    async function loadTeleconnectionSourceInventoryMetadata() {
+      try {
+        const response = await fetch("../public/data/teleconnection_source_inventory_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        const counts = meta.statusCounts || {};
+        document.getElementById("teleconnectionSourceInventoryDate").textContent =
+          `Inventario de fuentes: operativo ${counts.operativo || 0}; parcial ${counts.parcial || 0}; pendiente ${counts.pendiente || 0}; error ${counts.error || 0}; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("teleconnectionSourceInventoryDate").textContent =
+          "Inventario de fuentes: pendiente de generar verificación de endpoints.";
+      }
+    }
+
+    async function loadJetStreamMetadata() {
+      try {
+        const response = await fetch("../public/data/jet_stream_300hpa_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const init = meta.init ? formatDateTime(meta.init) : "no disponible";
+        const valid = meta.valid ? formatDateTime(meta.valid) : "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("jetStreamMapDate").textContent =
+          `Datos del mapa: init ${init}; validez ${valid}; plazo f${String(meta.forecastHour ?? 6).padStart(3, "0")}; fuente ${meta.source || "NOAA GFS 0.25 via NOMADS"}; generado ${generated}.`;
+      } catch (error) {
+        document.getElementById("jetStreamMapDate").textContent =
+          "Datos del mapa: pendiente de generar con GFS/NOMADS real.";
+      }
+    }
+
+    async function loadJetStreamNeaMetadata() {
+      try {
+        const response = await fetch("../public/data/jet_stream_300hpa_nea_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        document.getElementById("jetStreamNeaMapDate").textContent =
+          `Datos del mapa: init ${meta.init ? formatDateTime(meta.init) : "no disponible"}; validez ${meta.valid ? formatDateTime(meta.valid) : "no disponible"}; plazo f${String(meta.forecastHour ?? 6).padStart(3, "0")}; fuente ${meta.source || "NOAA GFS/NOMADS"}.`;
+      } catch (error) {
+        document.getElementById("jetStreamNeaMapDate").textContent = "Datos del mapa regional: pendientes de generar con GFS/NOMADS.";
+      }
+    }
+
+    async function loadJetStreamAnimationMetadata() {
+      const image = document.getElementById("jetStreamAnimation");
+      const fallback = document.getElementById("jetStreamAnimationFallback");
+      try {
+        const response = await fetch("../public/data/jet_stream_300hpa_3days_latest.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const meta = await response.json();
+        const init = meta.init ? formatDateTime(meta.init) : "no disponible";
+        const firstValid = meta.firstValid ? formatDateTime(meta.firstValid) : "no disponible";
+        const lastValid = meta.lastValid ? formatDateTime(meta.lastValid) : "no disponible";
+        const generated = meta.generatedAt ? formatDateTime(meta.generatedAt) : "no disponible";
+        document.getElementById("jetStreamAnimationDate").textContent =
+          `Datos de la animacion: init ${init}; validez ${firstValid} a ${lastValid}; ${meta.frameCount || 0} cuadros cada 3 h; generado ${generated}.`;
+        image.hidden = false;
+        fallback.hidden = true;
+        image.src = cacheBust(`../public/maps/jet_stream_300hpa_3days_latest.gif?v=${encodeURIComponent(meta.generatedAt || Date.now())}`);
+      } catch (error) {
+        image.hidden = true;
+        fallback.hidden = false;
+        document.getElementById("jetStreamAnimationDate").textContent =
+          "Datos de la animacion: pendiente de generar con GFS/NOMADS real.";
+      }
+    }
+
+    document.getElementById("jetStreamAnimation").addEventListener("error", () => {
+      document.getElementById("jetStreamAnimation").hidden = true;
+      document.getElementById("jetStreamAnimationFallback").hidden = false;
+    });
+
+    function renderRunStatus(state) {
+      runButton.disabled = Boolean(state.running);
+      runButton.textContent = state.running ? "Corriendo..." : RUN_LABEL;
+      runStatus.textContent = state.message || "Listo para verificar nuevos graficos.";
+      logLink.innerHTML = "";
+      if (state.logFile) {
+        const anchor = document.createElement("a");
+        anchor.href = `../${state.logFile}`;
+        anchor.textContent = "Ver log";
+        anchor.target = "_blank";
+        logLink.appendChild(anchor);
+      }
+    }
+
+    async function pollRunStatus() {
+      if (CLOUD_MODE) { await loadCloudRunStatus(); return; }
+      const response = await fetch("/api/run-status", { cache: "no-store" });
+      if (!response.ok) return;
+      const state = await response.json();
+      renderRunStatus(state);
+      if (state.running) {
+        setTimeout(pollRunStatus, 5000);
+      } else if (state.finishedAt) {
+        refreshSouthAmericaMap();
+        refreshTcwMap();
+        refreshTcwNeaMap();
+        refreshTcwNeaIsohyetsMap();
+        refreshArgentinaMap();
+        refreshMoistureMap();
+        refreshMoistureAnimation();
+        refreshTeleconnectionsMap();
+        refreshArSalljMap();
+        refreshSalljSaczMap();
+        refreshCompoundRiskMap();
+        refreshAdvancedNetworkMap();
+        refreshAdvancedCoverageMap();
+        refreshTeleconnectionSourceInventoryMap();
+        refreshJetStreamMap();
+        refreshJetStreamNeaMap();
+        refreshJetStreamAnimation();
+        await loadSouthAmericaMapMetadata();
+        await loadTcwMapMetadata();
+        await loadTcwNeaMapMetadata();
+        await loadTcwNeaIsohyetsMetadata();
+        await loadArgentinaMapMetadata();
+        await loadMoistureMapMetadata();
+        await loadMoistureAnimationMetadata();
+        await loadTeleconnectionArMetadata();
+        await loadSalljSaczMetadata();
+        await loadAdvancedClimateAuditMetadata();
+        await loadTeleconnectionSourceInventoryMetadata();
+        await loadJetStreamMetadata();
+        await loadJetStreamNeaMetadata();
+        await loadJetStreamAnimationMetadata();
+        await loadResistenciaForecast();
+        await loadClimateVariability(true);
+        await loadMoistureOrigin(true);
+        if (state.returnCode === 0 || state.returnCode === 2) {
+          await loadLatest(true);
+        }
+        await loadDatabaseStatus();
+      }
+    }
+
+    async function loadDatabaseStatus() {
+      if (CLOUD_MODE) { dbStatus.textContent = "Base local: solo disponible en la versión de la PC."; return; }
+      try {
+        const response = await fetch("/api/db-status", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const status = await response.json();
+        if (!status.exists) {
+          dbStatus.textContent = `Base local: pendiente (${status.path})`;
+          return;
+        }
+        dbStatus.textContent = `Base local: ${status.readyHistoricalFiles}/${status.historicalFiles} archivos historicos listos, ${status.dailyStats} corridas guardadas.`;
+      } catch (error) {
+        dbStatus.textContent = "Base local: no disponible desde este modo de apertura.";
+      }
+    }
+
+    async function runModel() {
+      if (CLOUD_MODE) {
+        // GitHub Pages es estático: la corrida se lanza con «Run workflow» en GitHub Actions.
+        window.open(ACTIONS_URL, "_blank", "noopener");
+        runStatus.textContent = "Se abrió GitHub Actions: tocá «Run workflow» para correr el modelo. Tarda unos 20 minutos; después recargá esta página.";
+        return;
+      }
+      runButton.disabled = true;
+      runStatus.textContent = "Iniciando actualizacion...";
+      try {
+        const response = await fetch("/api/run-update", { method: "POST" });
+        const state = await response.json();
+        renderRunStatus(state);
+        setTimeout(pollRunStatus, 2000);
+      } catch (error) {
+        runButton.disabled = false;
+        runButton.textContent = "Correr modelo";
+        runStatus.textContent = "No se pudo contactar el servidor local. Abre la pagina con abrir_web.bat.";
+      }
+    }
+
+    runButton.addEventListener("click", runModel);
+    button.addEventListener("click", () => applyTheme(theme === "dark" ? "light" : "dark"));
+    applyTheme(theme);
+    loadLatest();
+    loadResistenciaForecast();
+    loadClimateVariability();
+    loadMoistureOrigin();
+    loadSouthAmericaMapMetadata();
+    loadTcwMapMetadata();
+    loadTcwNeaMapMetadata();
+    loadTcwNeaIsohyetsMetadata();
+    loadArgentinaMapMetadata();
+    loadMoistureMapMetadata();
+    loadMoistureAnimationMetadata();
+    loadTeleconnectionArMetadata();
+    loadSalljSaczMetadata();
+    loadAdvancedClimateAuditMetadata();
+    loadTeleconnectionSourceInventoryMetadata();
+    loadJetStreamMetadata();
+    loadJetStreamNeaMetadata();
+    loadJetStreamAnimationMetadata();
+    loadDatabaseStatus();
+    pollRunStatus();
+  </script>
+</body>
+</html>

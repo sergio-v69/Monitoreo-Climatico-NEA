@@ -1,0 +1,14 @@
+cdsapi
+ecmwf-opendata
+cfgrib
+xarray
+numpy
+pandas
+matplotlib
+cartopy
+shapely
+netCDF4
+scipy
+pyproj
+pyshp
+pillow

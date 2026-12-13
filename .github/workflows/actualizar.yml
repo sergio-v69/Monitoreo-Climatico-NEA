@@ -1,0 +1,115 @@
+name: Actualizar tablero
+
+# Corre el mismo orquestador que la PC (scripts/run_pipeline.py) una vez por dia
+# y publica el tablero en GitHub Pages. Tambien se puede lanzar con "Run workflow".
+on:
+  schedule:
+    - cron: "47 12 * * *"   # 09:47 hora de Argentina (UTC-3)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: actualizar-tablero
+  cancel-in-progress: false
+
+jobs:
+  correr-modelo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Librerias del sistema (ecCodes para GRIB)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeccodes-dev libeccodes-tools
+
+      - name: Dependencias de Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # Productos y caches de la corrida anterior: si un paso falla, queda el mapa anterior (igual que en la PC).
+      - name: Restaurar productos anteriores
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            public
+            work/moisture_transport_history
+            work/teleconexiones_modulo
+            work/teleconnections
+          key: vp200-datos-${{ github.run_id }}
+          restore-keys: vp200-datos-
+
+      - name: Correr modelo
+        id: modelo
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+          MPLBACKEND: Agg
+        run: |
+          set +e
+          python scripts/run_pipeline.py --environment github --opendata-source google --deterministic
+          code=$?
+          echo "codigo=$code" >> "$GITHUB_OUTPUT"
+          # 0 = completo, 2 = parcial (se publica igual), 1 = fallo la publicacion
+          if [ "$code" = "1" ]; then exit 1; fi
+          exit 0
+
+      - name: Resumen de la corrida
+        if: always()
+        run: |
+          if [ -f public/data/estado_corrida.json ]; then
+            { echo '### Estado por paso'; echo '```json'; cat public/data/estado_corrida.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Recortar caches
+        if: always()
+        run: |
+          # La animacion de humedad usa las ultimas corridas; se guardan solo las 3 mas recientes.
+          if [ -d work/moisture_transport_history ]; then
+            ls -1t work/moisture_transport_history/* 2>/dev/null | tail -n +4 | xargs -r rm -f
+          fi
+
+      - name: Guardar productos para la proxima corrida
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            public
+            work/moisture_transport_history
+            work/teleconexiones_modulo
+            work/teleconnections
+          key: vp200-datos-${{ github.run_id }}
+
+      - name: Armar sitio
+        run: |
+          mkdir -p _site/logs
+          cp index.html _site/
+          cp -r local public _site/
+          touch _site/.nojekyll
+          latest_log=$(ls -1t logs/actualizacion_*.log 2>/dev/null | head -n 1)
+          if [ -n "$latest_log" ]; then cp "$latest_log" _site/logs/; fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publicar:
+    needs: correr-modelo
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}local/vp200_argentina_diario.html
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
