@@ -253,6 +253,32 @@
     .scale-head { margin:28px 0 16px; border-left:5px solid var(--accent); scroll-margin-top:12px; }
     .scale-head h2 { margin:0 0 4px; }
     .scale-head .map-note { margin:0; }
+  
+    /* Botones de imagen: pantalla completa y compartir (2026-12-14) */
+    .img-wrap { position: relative; }
+    .img-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 2; }
+    .img-tools button {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; padding: 0; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.35); background: rgba(17,24,39,.72); color: #fff;
+      cursor: pointer; opacity: .85; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+    }
+    .img-tools button:hover, .img-tools button:focus-visible { opacity: 1; outline: 2px solid #22c55e; outline-offset: 1px; }
+    .img-tools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .img-lightbox {
+      position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column;
+      background: rgba(0,0,0,.92); padding: 12px;
+    }
+    .img-lightbox[hidden] { display: none; }
+    .img-lightbox-bar { display: flex; align-items: center; gap: 8px; color: #fff; margin-bottom: 8px; }
+    .img-lightbox-bar strong { flex: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .img-lightbox-bar button { min-width: 40px; height: 40px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; font-size: 15px; }
+    .img-lightbox-stage { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; touch-action: pinch-zoom; }
+    .img-lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+    .img-lightbox-stage.zoomed { align-items: flex-start; justify-content: flex-start; }
+    .img-lightbox-stage.zoomed img { max-width: none; max-height: none; }
+    .img-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1100; background: #111827; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+    .img-toast[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -787,6 +813,16 @@
     </footer>
   </main>
 
+  <div id="imgLightbox" class="img-lightbox" hidden role="dialog" aria-modal="true" aria-label="Imagen a pantalla completa">
+    <div class="img-lightbox-bar">
+      <strong id="imgLightboxTitle"></strong>
+      <button id="imgLightboxZoom" type="button" title="Ver en tamaño real">1:1</button>
+      <button id="imgLightboxShare" type="button" title="Compartir imagen">Compartir</button>
+      <button id="imgLightboxClose" type="button" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+    </div>
+    <div id="imgLightboxStage" class="img-lightbox-stage"><img id="imgLightboxImg" alt=""></div>
+  </div>
+  <div id="imgToast" class="img-toast" hidden role="status" aria-live="polite"></div>
   <script>
     const button = document.getElementById("themeButton");
     const runButton = document.getElementById("runButton");
@@ -1674,6 +1710,134 @@
     loadJetStreamAnimationMetadata();
     loadDatabaseStatus();
     pollRunStatus();
+
+    // ---- Botones de imagen: pantalla completa y compartir (2026-12-14) ----
+    // Las imágenes ya traen incrustado el logo de la Municipalidad (scripts/agregar_logo.py),
+    // así que lo que se comparte o se ve ampliado lleva el logo.
+    (function setupImageTools() {
+      const ICON_FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+      const ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+      const box = document.getElementById("imgLightbox");
+      const boxImg = document.getElementById("imgLightboxImg");
+      const boxTitle = document.getElementById("imgLightboxTitle");
+      const stage = document.getElementById("imgLightboxStage");
+      const toast = document.getElementById("imgToast");
+      let current = null;
+      let lastFocus = null;
+      let toastTimer = null;
+
+      function titleFor(img) {
+        const panel = img.closest("article, section");
+        const h = panel && panel.querySelector("h2, h3");
+        return (h && h.textContent.trim()) || img.alt || "Monitoreo Climático NEA";
+      }
+      function srcOf(img) { return img.currentSrc || img.src; }
+      function fileName(img) {
+        const path = new URL(srcOf(img), location.href).pathname;
+        return decodeURIComponent(path.split("/").pop() || "imagen.png");
+      }
+      function showToast(text) {
+        toast.textContent = text;
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
+      }
+
+      function openBox(img) {
+        if (!srcOf(img)) return;
+        current = img;
+        lastFocus = document.activeElement;
+        boxImg.src = srcOf(img);
+        boxImg.alt = img.alt;
+        boxTitle.textContent = titleFor(img);
+        stage.classList.remove("zoomed");
+        box.hidden = false;
+        document.body.style.overflow = "hidden";
+        if (box.requestFullscreen && !document.fullscreenElement) {
+          box.requestFullscreen().catch(() => {});
+        }
+        document.getElementById("imgLightboxClose").focus();
+      }
+      function closeBox() {
+        if (box.hidden) return;
+        box.hidden = true;
+        document.body.style.overflow = "";
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        boxImg.removeAttribute("src");
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+      }
+
+      async function shareImage(img) {
+        const url = new URL(srcOf(img), location.href);
+        const title = titleFor(img);
+        const text = `${title} · Monitoreo Climático NEA – Municipalidad de Resistencia`;
+        const pageUrl = location.href.split("#")[0];
+        try {
+          const response = await fetch(url, { cache: "force-cache" });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const blob = await response.blob();
+          const file = new File([blob], fileName(img), { type: blob.type || "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title, text });
+            return;
+          }
+          if (navigator.share) {
+            await navigator.share({ title, text, url: location.protocol.startsWith("http") ? url.href : pageUrl });
+            return;
+          }
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = file.name;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+          let copied = false;
+          if (navigator.clipboard && location.protocol.startsWith("http")) {
+            try { await navigator.clipboard.writeText(url.href); copied = true; } catch (e) { /* sin permiso */ }
+          }
+          showToast(copied ? "Imagen descargada y enlace copiado para compartir." : "Imagen descargada para compartir.");
+        } catch (error) {
+          if (error && error.name === "AbortError") return; // el usuario cerró el menú de compartir
+          showToast(`No se pudo compartir la imagen (${error.message || error}).`);
+        }
+      }
+
+      document.querySelectorAll("main img").forEach((img) => {
+        if (img.closest(".img-wrap")) return;
+        const wrap = document.createElement("div");
+        wrap.className = "img-wrap";
+        img.parentNode.insertBefore(wrap, img);
+        wrap.appendChild(img);
+        const tools = document.createElement("div");
+        tools.className = "img-tools";
+        const label = titleFor(img);
+        const full = document.createElement("button");
+        full.type = "button";
+        full.innerHTML = ICON_FULL;
+        full.title = "Pantalla completa";
+        full.setAttribute("aria-label", `Ver a pantalla completa: ${label}`);
+        full.addEventListener("click", () => openBox(img));
+        const share = document.createElement("button");
+        share.type = "button";
+        share.innerHTML = ICON_SHARE;
+        share.title = "Compartir imagen";
+        share.setAttribute("aria-label", `Compartir imagen: ${label}`);
+        share.addEventListener("click", () => shareImage(img));
+        tools.append(full, share);
+        wrap.appendChild(tools);
+        img.style.cursor = "zoom-in";
+        img.addEventListener("click", () => openBox(img));
+        // Si la imagen falla (fallback visible), los botones se ocultan con ella.
+        new MutationObserver(() => { tools.hidden = img.hidden; }).observe(img, { attributes: true, attributeFilter: ["hidden"] });
+      });
+
+      document.getElementById("imgLightboxClose").addEventListener("click", closeBox);
+      document.getElementById("imgLightboxShare").addEventListener("click", () => current && shareImage(current));
+      document.getElementById("imgLightboxZoom").addEventListener("click", () => stage.classList.toggle("zoomed"));
+      stage.addEventListener("click", (event) => { if (event.target === stage) closeBox(); });
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeBox(); });
+      document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !box.hidden) closeBox(); });
+    })();
   </script>
 </body>
 </html>

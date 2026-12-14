@@ -219,13 +219,17 @@ def main() -> int:
     else:
         r.log("No se encontraron credenciales CDS/ERA5. Se omite la anomalia completa VP200 y se publican los mapas pronosticados disponibles.")
 
+    # Logo de la Municipalidad de Resistencia en todas las imagenes (franja al pie, idempotente).
+    r.run("logo_municipio", ["scripts/agregar_logo.py"],
+          "No se pudo agregar el logo de la Municipalidad a alguna imagen")
+
     publish = r.run("publicacion", ["scripts/update_daily_data.py", "--run-workdir", str(Path("work") / "ultima_corrida"), "--site-root", "."],
                     "La publicacion del tablero fallo")
 
     order = ["pronostico_resistencia", "vp200_sudamerica", "vp200_argentina", "transporte_humedad", "animacion_humedad",
              "teleconexiones_enos_sam_ar", "sallj_sacz", "auditoria_teleconexiones", "inventario_fuentes",
              "modulo_teleconexiones", "modulo_humedad_resistencia", "jet_300hpa", "animacion_jet_300hpa",
-             "tcw_sudamerica", "tcw_nea", "tcw_nea_isolineas", "anomalia_vp200_era5", "publicacion"]
+             "tcw_sudamerica", "tcw_nea", "tcw_nea_isolineas", "anomalia_vp200_era5", "logo_municipio", "publicacion"]
     steps = OrderedDict()
     for key in order:
         steps[key] = vp200_status if (key == "anomalia_vp200_era5" and vp200_status) else step_status(r.codes.get(key))
