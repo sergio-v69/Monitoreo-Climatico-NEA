@@ -136,9 +136,6 @@ def main() -> int:
     os.environ.setdefault("XDG_DATA_HOME", str(ROOT / "work" / "xdg"))
     os.environ["TQDM_DISABLE"] = "1"
     os.environ["PYTHONIOENCODING"] = "utf-8"
-    # Logo flotante de la Municipalidad en todas las figuras (scripts/_hooks/sitecustomize.py).
-    hooks = str(ROOT / "scripts" / "_hooks")
-    os.environ["PYTHONPATH"] = os.pathsep.join([hooks, *[x for x in os.environ.get("PYTHONPATH", "").split(os.pathsep) if x and x != hooks]])
     for d in (os.environ["MPLCONFIGDIR"], os.environ["XDG_DATA_HOME"], ROOT / "logs", ROOT / "work" / "ultima_corrida"):
         Path(d).mkdir(parents=True, exist_ok=True)
 

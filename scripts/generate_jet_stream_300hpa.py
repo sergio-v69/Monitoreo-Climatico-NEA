@@ -208,7 +208,7 @@ def jet_colormap() -> LinearSegmentedColormap:
     return LinearSegmentedColormap.from_list("jet_stream_wind", colors, N=256)
 
 
-def draw_labels(ax, domain: tuple[float, float, float, float] | None = None) -> None:
+def draw_labels(ax) -> None:
     labels = [
         ("Pacifico Sur", -145, -32, 12),
         ("Atlantico Sur", -47, -36, 12),
@@ -218,12 +218,7 @@ def draw_labels(ax, domain: tuple[float, float, float, float] | None = None) -> 
         ("Patagonia", -70, -49, 9),
     ]
     for text, lon, lat, size in labels:
-        # Solo etiquetas dentro del dominio: una etiqueta fuera del mapa agranda la figura al guardar con
-        # bbox_inches="tight" (el mapa regional NEA quedaba chico dentro de un lienzo enorme).
-        if domain is not None and not (domain[0] <= lon <= domain[1] and domain[2] <= lat <= domain[3]):
-            continue
-        ax.text(lon, lat, text, color="#dbeafe", fontsize=size, weight="bold", alpha=0.88,
-                transform=ccrs.PlateCarree(), zorder=8, clip_on=True)
+        ax.text(lon, lat, text, color="#dbeafe", fontsize=size, weight="bold", alpha=0.88, transform=ccrs.PlateCarree(), zorder=8)
 
 
 def plot_map(
@@ -308,7 +303,7 @@ def plot_map(
     gl.right_labels = False
     gl.xlabel_style = {"size": 8, "color": "#cbd5e1"}
     gl.ylabel_style = {"size": 8, "color": "#cbd5e1"}
-    draw_labels(ax, domain)
+    draw_labels(ax)
 
     cax = fig.add_axes([0.19, 0.067, 0.62, 0.032])
     cbar = fig.colorbar(cf, cax=cax, orientation="horizontal")
