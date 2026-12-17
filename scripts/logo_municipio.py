@@ -5,9 +5,10 @@ pone en PYTHONPATH para todos los pasos. En cada figura ubica el logo (assets/lo
 mismo de la app de Alertas) DENTRO del panel principal, sobre una placa blanca con borde y sombra para un
 efecto flotante. Vale para PNG y para cada cuadro de los GIF.
 
-Ubicacion: la esquina fijada en POSICIONES (revisada imagen por imagen) o, si la imagen no figura, el lugar
-del panel con menos detalle (texto, curvas, contornos) en una grilla de posiciones, medido sobre la figura ya
-dibujada; a igual detalle se prefiere arriba a la derecha. En las animaciones se decide con el primer cuadro
+Ubicacion: la fijada en POSICIONES (revisada imagen por imagen) o, si la imagen no figura, la esquina con
+menos detalle (texto, curvas, contornos) entre las del panel principal y las del contenido de la figura,
+medido sobre la figura ya dibujada; a igual detalle se prefiere arriba a la derecha del panel. Nunca el
+centro de un mapa. En las animaciones se decide con el primer cuadro
 y se mantiene fija.
 
 Para desactivarlo: variable de entorno LOGO_MUNICIPIO=0.
@@ -25,8 +26,12 @@ WIDTH_FRACTION = 0.17      # ancho de la placa respecto del panel
 MIN_W_IN, MAX_W_IN = 0.9, 2.1  # limites del ancho de la placa (pulgadas)
 BORDER = (21, 128, 61, 255)    # verde institucional del logo
 CORNERS = ("arriba-derecha", "arriba-izquierda", "abajo-derecha", "abajo-izquierda")
-# Esquina fijada a mano por imagen (nombre del archivo de salida), tras revisarlas una por una.
-POSICIONES: dict[str, str] = {}
+# Ubicacion fijada a mano por imagen (nombre del archivo de salida), tras revisarlas una por una:
+#   una esquina del panel ("arriba-derecha", ...), "grilla" (busca el hueco mas vacio dentro del panel,
+#   util en paneles de texto) o (x, y): esquina superior derecha de la placa en fraccion de la figura.
+POSICIONES: dict[str, object] = {
+    "compound_risk_matrix_latest.png": "grilla",   # tarjetas y textos ocupan las esquinas; hay hueco a la derecha
+}
 
 
 @lru_cache(maxsize=1)
@@ -100,7 +105,7 @@ def _geometry(fig, target, corner: str):
 
 
 def _candidates(fig, target, nx: int = 9, ny: int = 7):
-    """Posiciones en grilla dentro del panel (incluye las cuatro esquinas)."""
+    """Posiciones en grilla dentro del panel (solo para imagenes marcadas "grilla" en POSICIONES)."""
     pos = target.get_position()
     w, h, mx, my = _size(fig, target)
     x_lo, x_hi = pos.x0 + mx, pos.x1 - w - mx
@@ -112,6 +117,25 @@ def _candidates(fig, target, nx: int = 9, ny: int = 7):
     return [(x, y, w, h) for y in ys for x in xs]
 
 
+def _corner_candidates(fig, target):
+    """Esquinas del panel principal y esquinas del contenido de la figura (margenes, zonas libres),
+    en orden de preferencia. Nunca el centro de un mapa."""
+    w, h, mx, my = _size(fig, target)
+    cands = [_geometry(fig, target, c) for c in CORNERS]
+    try:
+        renderer = fig.canvas.get_renderer()
+        bb = fig.get_tightbbox(renderer)           # contenido real (lo que queda tras bbox_inches="tight")
+        fw, fh = fig.get_size_inches()
+        x0, y0, x1, y1 = max(bb.x0 / fw, 0), max(bb.y0 / fh, 0), min(bb.x1 / fw, 1), min(bb.y1 / fh, 1)
+        for c in CORNERS:
+            x = x1 - w - mx if c.endswith("derecha") else x0 + mx
+            y = y1 - h - my if c.startswith("arriba") else y0 + my
+            cands.append((x, y, w, h))
+    except Exception:
+        pass
+    return cands
+
+
 def _edge_map(fig):
     import numpy as np
 
@@ -120,7 +144,7 @@ def _edge_map(fig):
     gray = buf @ np.array([0.299, 0.587, 0.114], dtype="float32")
     gx = np.abs(np.diff(gray, axis=1))[:-1, :]
     gy = np.abs(np.diff(gray, axis=0))[:, :-1]
-    return (np.hypot(gx, gy) > 30).astype("float32")  # trazos nitidos: texto, curvas, contornos, bordes
+    return (np.hypot(gx, gy) > 18).astype("float32")  # trazos: texto (tambien claro), curvas, contornos, bordes
 
 
 def _score(edges, rect) -> float:
@@ -157,18 +181,26 @@ def add_logo(fig, output_name: str | None = None) -> None:
     if rect is None and corner in CORNERS:
         rect = _geometry(fig, target, corner)
     if rect is None:
-        cands = _candidates(fig, target)
-        try:
-            edges = _edge_map(fig)
-            pos = target.get_position()
-            def key(r):
-                # a igual detalle se prefiere arriba a la derecha (desempate leve por distancia)
-                dx = (pos.x1 - (r[0] + r[2])) / max(pos.width, 1e-6)
-                dy = (pos.y1 - (r[1] + r[3])) / max(pos.height, 1e-6)
-                return _score(edges, r) + 0.015 * (dx + dy)
-            rect = min(cands, key=key)
-        except Exception:
-            rect = cands[0]
+        if isinstance(corner, tuple) and len(corner) == 2:
+            # posicion explicita: esquina superior derecha de la placa en fraccion de figura
+            w, h, _, _ = _size(fig, target)
+            rect = (corner[0] - w, corner[1] - h, w, h)
+        else:
+            cands = _candidates(fig, target) if corner == "grilla" else _corner_candidates(fig, target)
+            try:
+                edges = _edge_map(fig)
+                if corner == "grilla":
+                    pos = target.get_position()
+                    def key(r):
+                        dx = (pos.x1 - (r[0] + r[2])) / max(pos.width, 1e-6)
+                        dy = (pos.y1 - (r[1] + r[3])) / max(pos.height, 1e-6)
+                        return _score(edges, r) + 0.015 * (dx + dy)
+                    rect = min(cands, key=key)
+                else:
+                    # a igual detalle gana el orden de preferencia (arriba a la derecha del panel primero)
+                    rect = min(enumerate(cands), key=lambda ic: _score(edges, ic[1]) + 0.004 * ic[0])[1]
+            except Exception:
+                rect = cands[0]
     fig._logo_rect = rect
     x, y, w, h = rect
     lax = fig.add_axes((x, y, w, h), label=LABEL, zorder=1000)
