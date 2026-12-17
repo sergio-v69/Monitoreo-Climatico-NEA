@@ -17,9 +17,13 @@ if not exist ".git" (
   git init -b main || goto :error
   git remote add origin https://github.com/sergio-v69/Monitoreo-Climatico-NEA.git || goto :error
   git fetch origin main || goto :error
-  rem Toma el historial de GitHub sin tocar los archivos de la carpeta.
+  rem GitHub es la version de referencia: la carpeta toma el codigo de GitHub.
+  rem Antes se guarda una copia de los archivos de la PC que difieren, por si habia cambios propios.
   git reset origin/main || goto :error
-  git checkout origin/main -- .github || goto :error
+  if not exist "_respaldo_sync" mkdir "_respaldo_sync"
+  git diff --binary > "_respaldo_sync\diferencias_pc_antes_de_enlazar.patch"
+  git reset --hard origin/main || goto :error
+  echo Las diferencias que tenia la PC quedaron en _respaldo_sync\diferencias_pc_antes_de_enlazar.patch
 )
 
 git config user.name >nul 2>nul || git config user.name "sergio-v69"
@@ -29,6 +33,7 @@ git add -A
 git diff --cached --quiet
 if errorlevel 1 git commit -m "Cambios desde la PC (%date% %time%)" || goto :error
 
+rem Si GitHub y la PC cambiaron el mismo archivo, git se detiene y avisa en lugar de pisar uno con otro.
 git pull --rebase origin main || goto :error
 git push -u origin main || goto :error
 
