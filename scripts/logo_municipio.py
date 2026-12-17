@@ -5,9 +5,8 @@ pone en PYTHONPATH para todos los pasos. En cada figura ubica el logo (assets/lo
 mismo de la app de Alertas) DENTRO del panel principal, sobre una placa blanca con borde y sombra para un
 efecto flotante. Vale para PNG y para cada cuadro de los GIF.
 
-Ubicacion: la fijada en POSICIONES (revisada imagen por imagen) o, si la imagen no figura, la esquina con
-menos detalle (texto, curvas, contornos) entre las del panel principal y las del contenido de la figura,
-medido sobre la figura ya dibujada; a igual detalle se prefiere arriba a la derecha del panel. Nunca el
+Ubicacion: la fijada en POSICIONES (revisada imagen por imagen) o, si la imagen no figura, la esquina del
+panel principal con menos detalle (texto, curvas, contornos), medido sobre la figura ya dibujada; a igual detalle se prefiere arriba a la derecha del panel. Nunca el
 centro de un mapa. En las animaciones se decide con el primer cuadro
 y se mantiene fija.
 
@@ -30,8 +29,15 @@ CORNERS = ("arriba-derecha", "arriba-izquierda", "abajo-derecha", "abajo-izquier
 #   una esquina del panel ("arriba-derecha", ...), "grilla" (busca el hueco mas vacio dentro del panel,
 #   util en paneles de texto) o (x, y): esquina superior derecha de la placa en fraccion de la figura.
 POSICIONES: dict[str, object] = {
-    "compound_risk_matrix_latest.png": "grilla",   # tarjetas y textos ocupan las esquinas; hay hueco a la derecha
+    # Revision imagen por imagen (corridas del 16/12/2026). El resto usa la esquina del panel con menos detalle.
+    "compound_risk_matrix_latest.png": "grilla",          # "Nivel: ..." ocupa arriba a la derecha; hueco a la derecha de los textos
+    "cv_sam_latest.png": "grilla",                         # el pronostico GEFS sube por arriba a la derecha; hueco bajo la leyenda
+    "teleconnection_source_inventory_latest.png": (0.965, 0.30),  # zona en blanco abajo a la derecha, fuera de la tabla
+    "advanced_module_coverage_latest.png": (0.985, 0.83),          # zona en blanco a la derecha de la tabla de conexiones
+    "corte_vertical_resistencia_latest.png": (0.965, 0.985),       # junto a la barra de colores, fuera del corte
 }
+# Las esquinas del contenido de la figura caian sobre rotulos de ejes: desactivadas.
+FIGURE_CORNERS = False
 
 
 @lru_cache(maxsize=1)
@@ -118,10 +124,12 @@ def _candidates(fig, target, nx: int = 9, ny: int = 7):
 
 
 def _corner_candidates(fig, target):
-    """Esquinas del panel principal y esquinas del contenido de la figura (margenes, zonas libres),
-    en orden de preferencia. Nunca el centro de un mapa."""
+    """Esquinas del panel principal (y, si FIGURE_CORNERS, del contenido de la figura), en orden de
+    preferencia. Nunca el centro de un mapa."""
     w, h, mx, my = _size(fig, target)
     cands = [_geometry(fig, target, c) for c in CORNERS]
+    if not FIGURE_CORNERS:
+        return cands
     try:
         renderer = fig.canvas.get_renderer()
         bb = fig.get_tightbbox(renderer)           # contenido real (lo que queda tras bbox_inches="tight")
