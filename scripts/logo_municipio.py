@@ -33,7 +33,9 @@ POSICIONES: dict[str, object] = {
     "compound_risk_matrix_latest.png": "grilla",          # "Nivel: ..." ocupa arriba a la derecha; hueco a la derecha de los textos
     "cv_sam_latest.png": "grilla",                         # el pronostico GEFS sube por arriba a la derecha; hueco bajo la leyenda
     "teleconnection_source_inventory_latest.png": (0.965, 0.30),  # zona en blanco abajo a la derecha, fuera de la tabla
-    "advanced_module_coverage_latest.png": (0.985, 0.83),          # zona en blanco a la derecha de la tabla de conexiones
+    # el texto de esta figura se sale del borde derecho (la imagen final es mas ancha que la figura):
+    # x > 1 ubica la placa en la zona en blanco a la derecha de la tabla de conexiones
+    "advanced_module_coverage_latest.png": (1.19, 0.85),
     "corte_vertical_resistencia_latest.png": (0.965, 0.985),       # junto a la barra de colores, fuera del corte
 }
 # Las esquinas del contenido de la figura caian sobre rotulos de ejes: desactivadas.
@@ -174,7 +176,8 @@ def _score(edges, rect) -> float:
 def _output_name(args, kwargs) -> str | None:
     target = args[0] if args else kwargs.get("fname")
     if isinstance(target, (str, os.PathLike)):
-        return Path(target).name
+        # varios scripts guardan primero en un temporal (p. ej. cv_sam_latest.tmp.png) y luego renombran
+        return Path(target).name.replace(".tmp", "")
     return None
 
 
