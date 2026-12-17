@@ -5,9 +5,10 @@ pone en PYTHONPATH para todos los pasos. En cada figura ubica el logo (assets/lo
 mismo de la app de Alertas) DENTRO del panel principal, sobre una placa blanca con borde y sombra para un
 efecto flotante. Vale para PNG y para cada cuadro de los GIF.
 
-Esquina: la de POSICIONES (revisada imagen por imagen) o, si la imagen no figura, la esquina del panel con
-menos detalle (texto, curvas, contornos), medida sobre la figura ya dibujada; a igual detalle se prefiere
-arriba a la derecha. En las animaciones se decide con el primer cuadro y se mantiene fija.
+Ubicacion: la esquina fijada en POSICIONES (revisada imagen por imagen) o, si la imagen no figura, el lugar
+del panel con menos detalle (texto, curvas, contornos) en una grilla de posiciones, medido sobre la figura ya
+dibujada; a igual detalle se prefiere arriba a la derecha. En las animaciones se decide con el primer cuadro
+y se mantiene fija.
 
 Para desactivarlo: variable de entorno LOGO_MUNICIPIO=0.
 """
@@ -24,8 +25,6 @@ WIDTH_FRACTION = 0.17      # ancho de la placa respecto del panel
 MIN_W_IN, MAX_W_IN = 0.9, 2.1  # limites del ancho de la placa (pulgadas)
 BORDER = (21, 128, 61, 255)    # verde institucional del logo
 CORNERS = ("arriba-derecha", "arriba-izquierda", "abajo-derecha", "abajo-izquierda")
-# Preferencia a igual detalle (se suma al puntaje: menor es mejor).
-CORNER_BIAS = {"arriba-derecha": 0.00, "arriba-izquierda": 0.06, "abajo-derecha": 0.08, "abajo-izquierda": 0.10}
 # Esquina fijada a mano por imagen (nombre del archivo de salida), tras revisarlas una por una.
 POSICIONES: dict[str, str] = {}
 
@@ -80,40 +79,64 @@ def _main_axes(fig):
     return best
 
 
-def _geometry(fig, target, corner: str):
-    """Rectangulo (x, y, w, h) en fraccion de figura para la placa en una esquina del panel."""
+def _size(fig, target) -> tuple[float, float, float, float]:
+    """Ancho, alto y margenes (fraccion de figura) de la placa para el panel dado."""
     img = badge_rgba()
     pos = target.get_position()
     fw, fh = fig.get_size_inches()
     w_in = min(max(pos.width * fw * WIDTH_FRACTION, MIN_W_IN), MAX_W_IN, pos.width * fw * 0.35)
     h_in = w_in * img.shape[0] / img.shape[1]
     margin_in = min(pos.width * fw, pos.height * fh) * 0.02
-    w, h = w_in / fw, h_in / fh
-    mx, my = margin_in / fw, margin_in / fh
+    return w_in / fw, h_in / fh, margin_in / fw, margin_in / fh
+
+
+def _geometry(fig, target, corner: str):
+    """Rectangulo (x, y, w, h) en fraccion de figura para la placa en una esquina del panel."""
+    pos = target.get_position()
+    w, h, mx, my = _size(fig, target)
     x = pos.x1 - w - mx if corner.endswith("derecha") else pos.x0 + mx
     y = pos.y1 - h - my if corner.startswith("arriba") else pos.y0 + my
     return x, y, w, h
 
 
-def _busyness(fig, rects: dict[str, tuple[float, float, float, float]]) -> dict[str, float]:
-    """Detalle visual (bordes) bajo cada rectangulo candidato, sobre la figura dibujada."""
+def _candidates(fig, target, nx: int = 9, ny: int = 7):
+    """Posiciones en grilla dentro del panel (incluye las cuatro esquinas)."""
+    pos = target.get_position()
+    w, h, mx, my = _size(fig, target)
+    x_lo, x_hi = pos.x0 + mx, pos.x1 - w - mx
+    y_lo, y_hi = pos.y0 + my, pos.y1 - h - my
+    if x_hi < x_lo or y_hi < y_lo:
+        return [_geometry(fig, target, "arriba-derecha")]
+    xs = [x_hi - (x_hi - x_lo) * i / (nx - 1) for i in range(nx)]   # de derecha a izquierda
+    ys = [y_hi - (y_hi - y_lo) * j / (ny - 1) for j in range(ny)]   # de arriba hacia abajo
+    return [(x, y, w, h) for y in ys for x in xs]
+
+
+def _edge_map(fig):
     import numpy as np
 
     fig.canvas.draw()
     buf = np.asarray(fig.canvas.buffer_rgba())[..., :3].astype("float32")
     gray = buf @ np.array([0.299, 0.587, 0.114], dtype="float32")
-    H, W = gray.shape
     gx = np.abs(np.diff(gray, axis=1))[:-1, :]
     gy = np.abs(np.diff(gray, axis=0))[:, :-1]
-    edges = (np.hypot(gx, gy) > 40).astype("float32")  # trazos nitidos: texto, curvas, contornos, bordes
-    scores = {}
-    for corner, (x, y, w, h) in rects.items():
-        # agranda un poco el area para no quedar pegado a un rotulo
-        x0 = int(max(0, (x - w * 0.08) * W)); x1 = int(min(W - 1, (x + w * 1.08) * W))
-        y0 = int(max(0, (1 - y - h * 1.08) * H)); y1 = int(min(H - 1, (1 - y + h * 0.08) * H))
-        patch = edges[y0:y1, x0:x1]
-        scores[corner] = float(patch.mean()) if patch.size else 1.0
-    return scores
+    return (np.hypot(gx, gy) > 30).astype("float32")  # trazos nitidos: texto, curvas, contornos, bordes
+
+
+def _score(edges, rect) -> float:
+    """Detalle bajo la placa: la celda mas cargada pesa mas que el promedio (una sola linea de texto cuenta)."""
+    H, W = edges.shape
+    x, y, w, h = rect
+    x0 = int(max(0, (x - w * 0.06) * W)); x1 = int(min(W - 1, (x + w * 1.06) * W))
+    y0 = int(max(0, (1 - y - h * 1.10) * H)); y1 = int(min(H - 1, (1 - y + h * 0.10) * H))
+    patch = edges[y0:y1, x0:x1]
+    if patch.size == 0:
+        return 1.0
+    ph, pw = patch.shape
+    cells = [patch[i * ph // 4:(i + 1) * ph // 4, k * pw // 6:(k + 1) * pw // 6].mean()
+             for i in range(4) for k in range(6) if ph >= 4 and pw >= 6]
+    worst = max(cells) if cells else float(patch.mean())
+    return 0.6 * worst + 0.4 * float(patch.mean())
 
 
 def _output_name(args, kwargs) -> str | None:
@@ -129,16 +152,25 @@ def add_logo(fig, output_name: str | None = None) -> None:
     target = _main_axes(fig)
     if target is None:
         return
-    corner = getattr(fig, "_logo_corner", None) or (POSICIONES.get(output_name) if output_name else None)
-    if corner not in CORNERS:
-        rects = {c: _geometry(fig, target, c) for c in CORNERS}
+    rect = getattr(fig, "_logo_rect", None)
+    corner = POSICIONES.get(output_name) if output_name else None
+    if rect is None and corner in CORNERS:
+        rect = _geometry(fig, target, corner)
+    if rect is None:
+        cands = _candidates(fig, target)
         try:
-            scores = _busyness(fig, rects)
-            corner = min(CORNERS, key=lambda c: scores[c] + CORNER_BIAS[c] * 0.1)
+            edges = _edge_map(fig)
+            pos = target.get_position()
+            def key(r):
+                # a igual detalle se prefiere arriba a la derecha (desempate leve por distancia)
+                dx = (pos.x1 - (r[0] + r[2])) / max(pos.width, 1e-6)
+                dy = (pos.y1 - (r[1] + r[3])) / max(pos.height, 1e-6)
+                return _score(edges, r) + 0.015 * (dx + dy)
+            rect = min(cands, key=key)
         except Exception:
-            corner = CORNERS[0]
-    fig._logo_corner = corner
-    x, y, w, h = _geometry(fig, target, corner)
+            rect = cands[0]
+    fig._logo_rect = rect
+    x, y, w, h = rect
     lax = fig.add_axes((x, y, w, h), label=LABEL, zorder=1000)
     lax.imshow(badge_rgba(), interpolation="antialiased")
     lax.set_axis_off()
