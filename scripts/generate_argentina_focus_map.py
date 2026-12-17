@@ -100,8 +100,10 @@ def plot(field: xr.DataArray, metadata: dict, output: Path) -> None:
     gl.xlabel_style = {"size": 9, "color": "#425557"}
     gl.ylabel_style = {"size": 9, "color": "#425557"}
 
-    ax.set_title(f"VP200 200 hPa - {metadata['title']} | Argentina", loc="left", fontsize=14, weight="bold")
-    ax.set_title(f"Fuente: {metadata['source']}", loc="right", fontsize=9.5, color="#44585a")
+    # El mapa es angosto: titulo y fuente en dos lineas (en una sola se superponian).
+    ax.set_title(f"VP200 200 hPa - {metadata['title']} | Argentina", loc="left", fontsize=14, weight="bold", pad=22)
+    ax.text(0.0, 1.008, f"Fuente: {metadata['source']}", transform=ax.transAxes, ha="left", va="bottom",
+            fontsize=9.5, color="#44585a")
     fig.text(
         0.07,
         0.118,
