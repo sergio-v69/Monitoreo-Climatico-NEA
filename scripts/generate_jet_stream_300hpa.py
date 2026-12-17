@@ -245,7 +245,13 @@ def plot_map(
     lats = speed[lat_name].values
     speed_values = speed.values
 
-    fig = plt.figure(figsize=(14.6, 9.2), facecolor="#07111f")
+    # El ancho de la figura sigue la proporcion del dominio: un dominio regional casi cuadrado en el lienzo
+    # continental quedaba angosto y corrido, con una franja vacia a un costado.
+    fig_h = 9.2
+    ax_h_in = 0.720 * fig_h
+    aspect = (domain[1] - domain[0]) / (domain[3] - domain[2])
+    fig_w = min(14.6, max(9.0, ax_h_in * aspect / 0.91))
+    fig = plt.figure(figsize=(fig_w, fig_h), facecolor="#07111f")
     ax = fig.add_axes([0.045, 0.170, 0.91, 0.720], projection=ccrs.PlateCarree())
     ax.set_facecolor("#07111f")
     ax.set_extent(domain, crs=ccrs.PlateCarree())

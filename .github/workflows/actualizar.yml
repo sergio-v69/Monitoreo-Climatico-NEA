@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: "47 12 * * *"   # 09:47 hora de Argentina (UTC-3)
   workflow_dispatch:
+    inputs:
+      vista_previa:
+        description: "Subir las imagenes a la rama revision-imagenes (para revisarlas una por una)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +25,8 @@ jobs:
   correr-modelo:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write   # solo para la vista previa opcional de imagenes
     steps:
       - uses: actions/checkout@v4
 
@@ -90,6 +97,18 @@ jobs:
             work/teleconexiones_modulo
             work/teleconnections
           key: vp200-datos-${{ github.run_id }}
+
+      - name: Vista previa de imagenes (rama revision-imagenes)
+        if: ${{ inputs.vista_previa }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf /tmp/vp && mkdir -p /tmp/vp && cp public/maps/* /tmp/vp/
+          cd /tmp/vp
+          git init -q -b revision-imagenes
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Vista previa de imagenes, corrida ${GITHUB_RUN_ID}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" revision-imagenes
 
       - name: Armar sitio
         run: |
