@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-12-17T02:17:03.405197+00:00",
+  "image": "/public/maps/moisture_transport_latest.png",
+  "product": "Transporte integrado de vapor de agua pronosticado",
+  "source": "ECMWF Open Data",
+  "init": "2026-12-16T00:00",
+  "valid": "2026-12-17T00:00 a 2026-12-18T00:00",
+  "levels": "1000, 925, 850, 700, 500",
+  "kind": "forecast",
+  "sourceFile": "/home/runner/work/Monitoreo-Climatico-NEA/Monitoreo-Climatico-NEA/work/moisture_transport_latest/ecmwf_open_data_q_uv_pressure_levels.grib2",
+  "units": "kg m-1 s-1"
+}

@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-17T02:17:15.550652+00:00",
+  "image": "/public/maps/moisture_transport_3days_latest.gif",
+  "product": "Animacion de transporte integrado de vapor de agua",
+  "source": "ECMWF Open Data",
+  "frameCount": 3,
+  "inits": [
+    "2026-12-14T00:00",
+    "2026-12-15T00:00",
+    "2026-12-16T00:00"
+  ],
+  "validPeriods": [
+    "2026-12-15T00:00 a 2026-12-16T00:00",
+    "2026-12-16T00:00 a 2026-12-17T00:00",
+    "2026-12-17T00:00 a 2026-12-18T00:00"
+  ],
+  "levels": "1000, 925, 850, 700, 500",
+  "sourceFiles": [
+    "/home/runner/work/Monitoreo-Climatico-NEA/Monitoreo-Climatico-NEA/work/moisture_transport_history/ecmwf_open_data_q_uv_2026121400.grib2",
+    "/home/runner/work/Monitoreo-Climatico-NEA/Monitoreo-Climatico-NEA/work/moisture_transport_history/ecmwf_open_data_q_uv_2026121500.grib2",
+    "/home/runner/work/Monitoreo-Climatico-NEA/Monitoreo-Climatico-NEA/work/moisture_transport_history/ecmwf_open_data_q_uv_2026121600.grib2"
+  ],
+  "units": "kg m-1 s-1"
+}

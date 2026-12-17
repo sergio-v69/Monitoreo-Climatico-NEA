@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2026-12-17T02:20:20.994509+00:00",
+  "image": "/public/maps/tcw_nea_argentina_latest.png",
+  "product": "Agua precipitable total - NEA Argentina",
+  "source": "ECMWF Open Data",
+  "variable": "tcw",
+  "init": "2026-12-16T00:00",
+  "valid": "2026-12-17T00:00",
+  "units": "kg/m2",
+  "domain": {
+    "lonMin": -67.5,
+    "lonMax": -48.0,
+    "latMin": -36.5,
+    "latMax": -18.0
+  },
+  "sourceFile": "/home/runner/work/Monitoreo-Climatico-NEA/Monitoreo-Climatico-NEA/work/tcw_forecast_latest/ecmwf_open_data_tcw.grib2"
+}
