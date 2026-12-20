@@ -88,7 +88,7 @@ def main() -> None:
         fontsize=9,
         color="#5d6e70",
     )
-    fig.savefig(OUTPUT, dpi=220)
+    fig.savefig(OUTPUT, dpi=300)
     plt.close(fig)
     print(OUTPUT)
 

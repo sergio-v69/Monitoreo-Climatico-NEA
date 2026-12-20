@@ -472,7 +472,7 @@ def fig_to_image(fig) -> Image.Image:
     buf = io.BytesIO()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        fig.savefig(buf, format="png", dpi=95, facecolor="white")
+        fig.savefig(buf, format="png", dpi=150, facecolor="white")
     plt.close(fig)
     buf.seek(0)
     return Image.open(buf).convert("RGB")
@@ -493,7 +493,7 @@ def save_png(fig, path: Path):
     tmp = path.with_name(path.stem + ".tmp.png")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        fig.savefig(tmp, dpi=130, bbox_inches="tight", facecolor="white")
+        fig.savefig(tmp, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     os.replace(tmp, path)
 

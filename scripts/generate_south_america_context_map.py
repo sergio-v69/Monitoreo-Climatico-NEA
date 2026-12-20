@@ -345,7 +345,7 @@ def plot(field: xr.DataArray, metadata: dict, output: Path) -> None:
     cbar.set_label("Potencial de velocidad en 200 hPa (10^6 m2 s-1)")
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=220)
+    fig.savefig(output, dpi=300)
     plt.close(fig)
     print(f"Mapa generado: {output}")
     print(f"Fuente usada: {metadata['source_file']}")

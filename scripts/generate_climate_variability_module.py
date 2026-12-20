@@ -364,7 +364,7 @@ def save(fig, path: Path):
     tmp = path.with_name(path.stem + ".tmp" + path.suffix)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)  # avisos cosmeticos del localizador de fechas
-        fig.savefig(tmp, dpi=150, bbox_inches="tight", facecolor="white")
+        fig.savefig(tmp, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     os.replace(tmp, path)
 
