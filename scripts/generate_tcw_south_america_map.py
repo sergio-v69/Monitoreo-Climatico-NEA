@@ -293,7 +293,7 @@ def plot_map(
     fig.text(0.045, 0.028, f"Archivo: {source_file.name} | Dominio: 180W-30W, 60S-35N | 1 kg/m2 equivale aproximadamente a 1 mm", fontsize=8.5, color="#334155")
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=220, bbox_inches="tight")
+    fig.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 

@@ -248,7 +248,7 @@ def plot_indices(nino: pd.DataFrame, aao: pd.DataFrame, output: Path) -> dict:
     fig.suptitle("Monitor de teleconexiones: ENOS + SAM/AAO", x=0.04, ha="left", fontsize=18, weight="bold")
     fig.text(0.04, 0.025, "Fuentes: NOAA/CPC Niño 3.4 relativo (ERSSTv6) y AAO diario CDAS. Umbrales operativos simples; no reemplazan diagnostico dinamico completo.", fontsize=9, color="#475569")
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=190, bbox_inches="tight")
+    fig.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig)
     return {
         "nino34Monthly": latest_nino_monthly,
@@ -331,7 +331,7 @@ def plot_ar_sallj(ds, output: Path) -> dict:
     fig.text(0.055, 0.055, f"Max IVT Plata: {max_plata:.0f} kg m⁻¹ s⁻¹ ({ar_category(max_plata)}) | Max IVT NEA: {max_nea:.0f} kg m⁻¹ s⁻¹ | Max viento 850 hPa Plata: {max_wind:.0f} km/h", fontsize=10.5, weight="bold")
     fig.text(0.055, 0.030, "Sombreado/contornos negros: IVT. Contornos naranja-rojo: viento 850 hPa como aproximacion SALLJ. Categoria AR requiere duracion y geometria; aqui es potencial por magnitud.", fontsize=8.8, color="#475569")
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=200, bbox_inches="tight")
+    fig.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig)
     return {
         "init": metadata.get("init") or None,
@@ -389,7 +389,7 @@ def plot_compound_summary(index_meta: dict, ar_meta: dict, output: Path) -> None
     ax.text(0.05, 0.06, "Esta matriz es un semaforo diagnostico: no estima lluvia directa. Debe contrastarse con precipitacion prevista, convergencia, frentes, OLR, suelo y niveles de rios.", fontsize=9.5, color="#475569", transform=ax.transAxes)
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=190, bbox_inches="tight")
+    fig.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 

@@ -248,7 +248,7 @@ def plot(ivt: xr.DataArray, qu: xr.DataArray, qv: xr.DataArray, metadata: dict, 
     cbar.set_label("IVT aproximado (kg m-1 s-1)")
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=220)
+    fig.savefig(output, dpi=300)
     plt.close(fig)
     print(f"Mapa de humedad generado: {output}")
 

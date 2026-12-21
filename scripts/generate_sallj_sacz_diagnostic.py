@@ -144,7 +144,7 @@ def plot(ds: xr.Dataset, output: Path, metadata_output: Path) -> dict:
     cb1 = fig1.colorbar(im1, ax=ax1, orientation="horizontal", pad=0.12, fraction=0.055)
     cb1.set_label("IVT (kg m⁻¹ s⁻¹)")
     fig1.text(0.075, 0.105, "Interpretación: corredores intensos representan mayor transporte de humedad. Para lluvia se requiere además convergencia y ascenso.", fontsize=9.5, color="#334155", wrap=True)
-    fig1.savefig(output.with_name("sallj_sacz_ivt_latest.png"), dpi=180, bbox_inches="tight")
+    fig1.savefig(output.with_name("sallj_sacz_ivt_latest.png"), dpi=300, bbox_inches="tight")
     plt.close(fig1)
 
     fig2, ax2 = make_map("Viento a 850 hPa · referencia SALLJ", "Rapidez del viento en niveles bajos, en km/h. El recuadro marca el corredor de referencia.")
@@ -155,7 +155,7 @@ def plot(ds: xr.Dataset, output: Path, metadata_output: Path) -> dict:
     cb2 = fig2.colorbar(im2, ax=ax2, orientation="horizontal", pad=0.12, fraction=0.055)
     cb2.set_label("Velocidad del viento a 850 hPa (km/h)")
     fig2.text(0.075, 0.105, "Interpretación: un máximo de rapidez no basta para diagnosticar SALLJ; también se verifican dirección predominante del norte y cizalladura vertical.", fontsize=9.5, color="#334155", wrap=True)
-    fig2.savefig(output.with_name("sallj_sacz_wind850_latest.png"), dpi=180, bbox_inches="tight")
+    fig2.savefig(output.with_name("sallj_sacz_wind850_latest.png"), dpi=300, bbox_inches="tight")
     plt.close(fig2)
 
     fig3, ax3 = make_map("Convergencia aproximada del transporte de humedad", "Positivo: convergencia de IVT. Negativo: divergencia de IVT.")
@@ -166,7 +166,7 @@ def plot(ds: xr.Dataset, output: Path, metadata_output: Path) -> dict:
     cb3 = fig3.colorbar(im3, ax=ax3, orientation="horizontal", pad=0.12, fraction=0.055)
     cb3.set_label("−div(IVT) × 10⁻⁵ (kg m⁻² s⁻¹)")
     fig3.text(0.075, 0.105, "Interpretación: la convergencia puede favorecer ascenso del aire húmedo. Este campo aproximado no es precipitación observada ni prevista.", fontsize=9.5, color="#334155", wrap=True)
-    fig3.savefig(output.with_name("sallj_sacz_convergence_latest.png"), dpi=180, bbox_inches="tight")
+    fig3.savefig(output.with_name("sallj_sacz_convergence_latest.png"), dpi=300, bbox_inches="tight")
     plt.close(fig3)
 
     diagnostic = "Vigilancia aumentada" if sum([sallj_flag, ar_flag, conv_flag]) >= 2 else "Vigilancia normal"
@@ -187,7 +187,7 @@ def plot(ds: xr.Dataset, output: Path, metadata_output: Path) -> dict:
     ax_overview.text(0.02, 0.36, f"Init {meta['init']} UTC · Válido {meta['valid']} · {meta['source']}", fontsize=10, color="#475569", transform=ax_overview.transAxes)
     ax_overview.text(0.02, 0.08, "SACZ se indica como zona de referencia; no se diagnostica actividad sin OLR y precipitación.", fontsize=9, color="#475569", transform=ax_overview.transAxes)
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig_overview.savefig(output, dpi=150, bbox_inches="tight")
+    fig_overview.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig_overview)
 
     payload = {

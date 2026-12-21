@@ -144,7 +144,7 @@ def plot_network(output: Path) -> None:
 
     ax.text(-1.06, -0.94, "Lectura: el diagrama no asigna causalidad automatica ni probabilidad; organiza mecanismos que deben contrastarse con datos y estacionalidad.", fontsize=9, color="#475569")
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=190, bbox_inches="tight")
+    fig.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -192,7 +192,7 @@ def plot_coverage(output: Path) -> dict:
     ax.text(0.62, 0.935, f"Cubierto: {counts['Cubierto']}   Parcial: {counts['Parcial']}   Pendiente: {counts['Pendiente']}", fontsize=13, weight="bold", color="#0f172a", transform=ax.transAxes)
     ax.text(0.62, 0.908, "Criterio: 'cubierto' exige un grafico o dato operativo en el tablero; 'parcial' indica proxy o relacion sin atribucion; 'pendiente' requiere nueva fuente o metodologia.", fontsize=8.6, color="#475569", transform=ax.transAxes)
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=180, bbox_inches="tight")
+    fig.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig)
     return counts
 

@@ -172,7 +172,7 @@ def build_animation(frames: list[dict], levels: np.ndarray, output: Path) -> Non
 
     animation = FuncAnimation(fig, render, frames=len(frames), interval=1200, blit=False, repeat=True)
     output.parent.mkdir(parents=True, exist_ok=True)
-    animation.save(output, writer=PillowWriter(fps=0.8))
+    animation.save(output, writer=PillowWriter(fps=0.8), dpi=150)
     plt.close(fig)
     print(f"Animacion de humedad generada: {output}")
 

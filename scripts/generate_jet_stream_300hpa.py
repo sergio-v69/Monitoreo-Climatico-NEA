@@ -341,7 +341,7 @@ def plot_map(
     )
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=210, bbox_inches="tight", facecolor=fig.get_facecolor())
+    fig.savefig(output, dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
     plt.close(fig)
 
 

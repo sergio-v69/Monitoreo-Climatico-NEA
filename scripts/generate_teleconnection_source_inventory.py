@@ -336,7 +336,7 @@ def plot_inventory(output: Path, sources: list[dict], connections: list[dict], g
         ax.text(0.46, y - idx * 0.028, line, fontsize=9.3, color="#0f172a" if idx < 4 else "#475569", weight="bold" if idx < 4 else "normal", transform=ax.transAxes)
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=180, bbox_inches="tight")
+    fig.savefig(output, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 

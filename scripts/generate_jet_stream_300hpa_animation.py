@@ -218,7 +218,7 @@ def build_animation(init: datetime, frames: list[dict], output: Path, units: str
 
     animation = FuncAnimation(fig, render, frames=len(frames), interval=max(100, int(1000 / fps)), blit=False, repeat=True)
     output.parent.mkdir(parents=True, exist_ok=True)
-    animation.save(output, writer=PillowWriter(fps=fps))
+    animation.save(output, writer=PillowWriter(fps=fps), dpi=150)
     plt.close(fig)
     print(f"Animacion jet stream generada: {output}")
 
