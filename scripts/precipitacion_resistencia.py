@@ -148,6 +148,12 @@ def fetch_jma(today: date, months_back: int = 40, cache: Path | None = None) -> 
                 continue
         else:
             continue
+        # la pagina trae una tabla de temperatura y otra de precipitacion: solo la de precipitacion (降水量)
+        tables = [t for t in re.split(r"<table", html, flags=re.I)[1:] if "降水" in t]
+        if not tables:
+            print(f"Lluvia: JMA ClimatView {pg:%Y-%m}: no se encontro la tabla de precipitacion")
+            continue
+        html = " ".join(t.split("</table>")[0] for t in tables)
         text = re.sub(r"</t[dh]>", "|", html, flags=re.I)
         text = re.sub(r"<[^>]+>", " ", text)
         text = re.sub(r"[ \t\r\n]+", " ", text)
@@ -162,6 +168,10 @@ def fetch_jma(today: date, months_back: int = 40, cache: Path | None = None) -> 
             elif (y, mo) not in rows:
                 rows[(y, mo)] = (None, nor)
     df = pd.DataFrame([{"year": y, "month": mo, "mm": v, "normal": n} for (y, mo), (v, n) in sorted(rows.items())])
+    if not df.empty and df["normal"].sum() < 500:
+        # la normal anual de lluvia en Resistencia ronda 1300 mm: valores chicos son de otra tabla (temperatura)
+        print("Lluvia: JMA ClimatView devolvio valores que no son de precipitacion; se descartan.")
+        df = df.iloc[0:0]
     if df.empty:
         if cache is not None and cache.exists():
             return pd.read_csv(cache), "SMN (CLIMAT) via JMA ClimatView (cache)"
