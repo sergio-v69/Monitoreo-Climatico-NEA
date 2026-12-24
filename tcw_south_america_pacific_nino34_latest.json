@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-12-24T19:47:08.181864+00:00",
+  "image": "/public/maps/tcw_south_america_pacific_nino34_latest.png",
+  "product": "Agua precipitable total pronosticada",
+  "source": "ECMWF Open Data",
+  "variable": "tcw",
+  "init": "2026-12-23T00:00",
+  "valid": "2026-12-24T00:00",
+  "units": "kg/m2",
+  "sourceFile": "/home/runner/work/Monitoreo-Climatico-NEA/Monitoreo-Climatico-NEA/work/tcw_forecast_latest/ecmwf_open_data_tcw.grib2"
+}

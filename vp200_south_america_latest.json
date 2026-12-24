@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-12-24T19:41:14.689771+00:00",
+  "image": "/public/maps/vp200_south_america_latest.png",
+  "product": "Potencial de velocidad pronosticado",
+  "source": "ECMWF Open Data",
+  "init": "2026-12-23T00:00",
+  "valid": "2026-12-24T00:00 a 2026-12-25T00:00",
+  "method": "fallback finite-difference Poisson solver",
+  "kind": "forecast",
+  "sourceFile": "/home/runner/work/Monitoreo-Climatico-NEA/Monitoreo-Climatico-NEA/work/south_america_context_latest/ecmwf_open_data_200hpa_uv.grib2"
+}
