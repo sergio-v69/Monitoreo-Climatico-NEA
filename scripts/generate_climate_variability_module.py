@@ -356,8 +356,8 @@ def base_axes(ax, title: str, dates: bool = False):
 
 # Lluvia observada en Resistencia (panel inferior de IOD, MJO, SAM y SIS); se carga en main().
 PRECIP: dict | None = None
-PRECIP_NOTE = ("Lluvia: registro mensual SSAH (Resistencia); rombos y meses sin registro: estación SMN Resistencia Aero "
-               "(OMM 87155) vía NOAA GHCN-Daily/GSOD, solo meses con ≥ 90 % de días reportados.")
+PRECIP_NOTE = ("Lluvia: registro mensual SSAH (Resistencia). Rombos, meses sin registro y normal 1991–2020: estación SMN "
+               "Resistencia Aero (OMM 87155), totales CLIMAT publicados por la JMA; si faltan, NOAA GHCN-Daily/GSOD.")
 
 
 def precip_panel(ax_top, ax_bottom, start, end):
@@ -720,7 +720,8 @@ def build(args) -> dict:
         PRECIP = pr.build(workdir)
         pr.write_json(PRECIP, MAPS.parent / "data" / "precipitacion_resistencia.json")
         for c in PRECIP["comparison"]:
-            print("Lluvia {anio}-{mes:02d}: SSAH {ssah_mm} mm | GHCN {g} | GSOD {s}".format(
+            print("Lluvia {anio}-{mes:02d}: SSAH {ssah_mm} mm | SMN CLIMAT {j} | GHCN {g} | GSOD {s}".format(
+                j=f"{c['smn_climat_mm']} mm" if "smn_climat_mm" in c else "s/d",
                 g=f"{c['ghcn_mm']} mm ({c['ghcn_dias']} d)" if "ghcn_mm" in c else "s/d",
                 s=f"{c['gsod_mm']} mm ({c['gsod_dias']} d)" if "gsod_mm" in c else "s/d", **c))
     except Exception as exc:

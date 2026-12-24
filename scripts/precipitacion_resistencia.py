@@ -4,9 +4,11 @@ Serie principal: registro mensual de la Subsecretaria de Asuntos Hidricos (data/
 Precipitaciones_SSAH.xlsx, una hoja por anio con "REGISTRO AAAA" y los meses con su total en mm).
 Para actualizarla alcanza con reemplazar ese archivo.
 
-Contraste y meses sin registro: estacion SMN Resistencia Aero (OMM 87155) en las bases diarias de la NOAA
-(GHCN-Daily y, si falta, GSOD), que se nutren de los mensajes sinopticos del SMN. Un mes se usa solo si tiene
-al menos MIN_COVERAGE de sus dias reportados; si no, se marca incompleto y no se dibuja.
+Contraste y meses sin registro: estacion SMN Resistencia Aero (OMM 87155).
+  1. Totales mensuales que el SMN informa a la OMM (mensajes CLIMAT), publicados por la JMA (ClimatView),
+     con la normal 1991-2020. Es la fuente oficial mensual; llega con unas semanas de demora.
+  2. Bases diarias de la NOAA (GHCN-Daily, GSOD), que suman los mensajes sinopticos del SMN. Un mes se usa
+     solo si tiene al menos MIN_COVERAGE de sus dias reportados.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ XLSX = ROOT / "data" / "Registro_Anual_de_Precipitaciones_SSAH.xlsx"
 GHCN_IDS = ("ARM00087155", "AR000087155")
 GHCN_URL = "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/{sid}.csv"
 GSOD_URL = "https://www.ncei.noaa.gov/data/global-summary-of-the-day/access/{year}/87155099999.csv"
+JMA_URL = "https://www.data.jma.go.jp/cpd/monitor/climatview/graph_mkhtml.php?m={m}&n=87155&y={y}"
 MIN_COVERAGE = 0.9
 UA = {"User-Agent": "VP200-Monitoreo-NEA/1.0 (tablero municipal; contacto: Subsecretaria de Asuntos Hidricos)"}
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
@@ -126,6 +129,49 @@ def fetch_gsod(years: list[int], cache_dir: Path) -> tuple[pd.DataFrame | None, 
     return pd.concat(frames).drop_duplicates("date").sort_values("date"), "NOAA GSOD 87155"
 
 
+def fetch_jma(today: date, months_back: int = 40, cache: Path | None = None) -> tuple[pd.DataFrame | None, str]:
+    """Totales mensuales CLIMAT del SMN (via JMA ClimatView): year, month, mm, normal."""
+    rows = {}
+    end = (pd.Timestamp(today.year, today.month, 1) - pd.offsets.MonthBegin(1))
+    pages = [end, end - pd.offsets.MonthBegin(24)] if months_back > 24 else [end]
+    for pg in pages:
+        try:
+            raw = _get(JMA_URL.format(m=pg.month, y=pg.year))
+        except Exception as exc:
+            print(f"Lluvia: JMA ClimatView {pg:%Y-%m} no disponible ({exc})")
+            continue
+        for enc in ("utf-8", "cp932", "euc-jp"):
+            try:
+                html = raw.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        else:
+            continue
+        text = re.sub(r"</t[dh]>", "|", html, flags=re.I)
+        text = re.sub(r"<[^>]+>", " ", text)
+        text = re.sub(r"[ \t\r\n]+", " ", text)
+        for m in re.finditer(r"(\d{4})年\s*(\d{1,2})月\s*\|\s*([^|]*?)\s*\|\s*([\d.]+)\s*\|", text):
+            y, mo, obs, nor = int(m.group(1)), int(m.group(2)), m.group(3), float(m.group(4))
+            try:
+                val = float(obs)
+            except ValueError:
+                val = None
+            if val is not None and val >= 0:
+                rows[(y, mo)] = (val, nor)
+            elif (y, mo) not in rows:
+                rows[(y, mo)] = (None, nor)
+    df = pd.DataFrame([{"year": y, "month": mo, "mm": v, "normal": n} for (y, mo), (v, n) in sorted(rows.items())])
+    if df.empty:
+        if cache is not None and cache.exists():
+            return pd.read_csv(cache), "SMN (CLIMAT) via JMA ClimatView (cache)"
+        return None, "JMA ClimatView no disponible"
+    if cache is not None:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(cache, index=False)
+    return df, "SMN (CLIMAT) via JMA ClimatView"
+
+
 def monthly(daily: pd.DataFrame | None, today: date) -> pd.DataFrame:
     """Totales mensuales con cobertura de dias; incompleto si cubre menos de MIN_COVERAGE."""
     if daily is None or daily.empty:
@@ -148,8 +194,8 @@ def build(workdir: Path, today: date | None = None) -> dict:
     """Arma las series mensuales y el contraste entre fuentes."""
     today = today or datetime.now(timezone.utc).date()
     ssah = load_ssah()
+    jma, jma_src = fetch_jma(today, cache=workdir / "jma_climat_87155.csv")
     ghcn, ghcn_src = fetch_ghcn(workdir / "ghcn_87155_prcp.csv")
-    ref, ref_src = ghcn, ghcn_src
     m_ref = monthly(ghcn, today)
     # si GHCN no trae los ultimos meses, se completa con GSOD
     years = sorted({today.year - 2, today.year - 1, today.year})
@@ -158,6 +204,11 @@ def build(workdir: Path, today: date | None = None) -> dict:
     comparison = []
     for r in ssah.itertuples():
         row = {"anio": int(r.year), "mes": int(r.month), "ssah_mm": round(r.mm, 1)}
+        if jma is not None:
+            hit = jma[(jma.year == r.year) & (jma.month == r.month)]
+            if not hit.empty and pd.notna(hit.iloc[0].mm):
+                row["smn_climat_mm"] = float(hit.iloc[0].mm)
+                row["dif_mm"] = round(r.mm - float(hit.iloc[0].mm), 1)
         for name, mdf in (("ghcn", m_ref), ("gsod", m_gsod)):
             hit = mdf[(mdf.year == r.year) & (mdf.month == r.month)]
             if not hit.empty:
@@ -166,7 +217,19 @@ def build(workdir: Path, today: date | None = None) -> dict:
                 row[f"{name}_dias"] = int(h.days)
                 row[f"{name}_completo"] = bool(h.complete)
         comparison.append(row)
-    return {"ssah": ssah, "ref_monthly": m_ref, "ref_source": ref_src, "gsod_monthly": m_gsod,
+    # referencia mensual (contraste y meses sin registro SSAH): CLIMAT > GHCN > GSOD, solo meses completos
+    ref: dict[tuple[int, int], tuple[float, str]] = {}
+    for mdf, label in ((m_gsod, "NOAA GSOD"), (m_ref, "NOAA GHCN-Daily")):
+        for r in mdf.itertuples():
+            if r.complete:
+                ref[(int(r.year), int(r.month))] = (float(r.mm), label)
+    normals: dict[int, float] = {}
+    if jma is not None:
+        for r in jma.itertuples():
+            normals[int(r.month)] = float(r.normal)
+            if pd.notna(r.mm):
+                ref[(int(r.year), int(r.month))] = (float(r.mm), "SMN CLIMAT (JMA)")
+    return {"ssah": ssah, "ref": ref, "normals": normals, "jma_source": jma_src, "ghcn_source": ghcn_src,
             "gsod_source": gsod_src, "comparison": comparison, "today": today}
 
 
@@ -174,7 +237,8 @@ def write_json(data: dict, out: Path) -> None:
     payload = {
         "generado_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "serie_principal": "Registro mensual SSAH (data/Registro_Anual_de_Precipitaciones_SSAH.xlsx)",
-        "contraste": [data["ref_source"], data["gsod_source"]],
+        "contraste": [data["jma_source"], data["ghcn_source"], data["gsod_source"]],
+        "normal_1991_2020_mm": data["normals"],
         "criterio_mes_completo": f">= {int(MIN_COVERAGE * 100)} % de dias reportados",
         "comparacion_mensual": data["comparison"],
     }
@@ -201,9 +265,9 @@ def draw_panel(ax, data: dict | None, start, end, style: dict) -> None:
         return
     today = data["today"]
     ssah = {(int(r.year), int(r.month)): float(r.mm) for r in data["ssah"].itertuples()}
-    ref = {(int(r.year), int(r.month)): float(r.mm) for r in data["ref_monthly"].itertuples() if r.complete}
-    if not ref:
-        ref = {(int(r.year), int(r.month)): float(r.mm) for r in data["gsod_monthly"].itertuples() if r.complete}
+    ref = {k: v for k, (v, _src) in data["ref"].items()}
+    normals = data.get("normals", {})
+    used_normal = False
     month = pd.Timestamp(start.year, start.month, 1)
     vmax = 0.0
     used_ssah = used_ref = used_marker = False
@@ -226,12 +290,16 @@ def draw_panel(ax, data: dict | None, start, end, style: dict) -> None:
             used_ref = True
         else:
             v = None
+        if month.month in normals and width >= 10:
+            ax.hlines(normals[month.month], x0 + pd.Timedelta(days=width * 0.06), x0 + pd.Timedelta(days=width * 0.86),
+                      colors="#64748b", linewidth=1.6, linestyles="-", zorder=3)
+            used_normal = True
         if key in ssah and key in ref:
             ax.plot(x0 + pd.Timedelta(days=width / 2), ref[key], marker="D", markersize=4.5, color=style["ink"],
                     linestyle="none", zorder=4)
             used_marker = True
         if v is not None:
-            vmax = max(vmax, v, ref.get(key, 0))
+            vmax = max(vmax, v, ref.get(key, 0), normals.get(month.month, 0))
             if width >= 20 and n_months <= 40:
                 ax.text(x0 + pd.Timedelta(days=width / 2), v, f"{v:.0f}" + ("*" if partial else ""), ha="center",
                         va="bottom", fontsize=7, color=style["ink"])
@@ -247,10 +315,12 @@ def draw_panel(ax, data: dict | None, start, end, style: dict) -> None:
     if used_ssah:
         handles.append(Patch(facecolor="#2563eb", alpha=0.85, label="Registro SSAH"))
     if used_ref:
-        handles.append(Patch(facecolor="#93c5fd", edgecolor="#2563eb", label="SMN Resistencia Aero (NOAA), sin registro SSAH"))
+        handles.append(Patch(facecolor="#93c5fd", edgecolor="#2563eb", label="SMN Resistencia Aero (sin registro SSAH)"))
     if used_marker:
         handles.append(Line2D([], [], marker="D", markersize=4.5, color=style["ink"], linestyle="none",
-                              label="SMN Resistencia Aero (NOAA), contraste"))
+                              label="SMN Resistencia Aero (contraste)"))
+    if used_normal:
+        handles.append(Line2D([], [], color="#64748b", linewidth=1.6, label="Normal 1991–2020 (SMN)"))
     if (today.year, today.month) in ssah and start <= pd.Timestamp(today) <= end + pd.Timedelta(days=31):
         handles.append(Patch(facecolor="#2563eb", alpha=0.55, hatch="//", edgecolor="white", label="* mes en curso, parcial"))
     if handles:
