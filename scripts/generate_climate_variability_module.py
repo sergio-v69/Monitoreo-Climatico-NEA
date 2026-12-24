@@ -354,6 +354,21 @@ def base_axes(ax, title: str, dates: bool = False):
         spine.set_color(STYLE["grid"])
 
 
+# Lluvia observada en Resistencia (panel inferior de IOD, MJO, SAM y SIS); se carga en main().
+PRECIP: dict | None = None
+PRECIP_NOTE = ("Lluvia: registro mensual SSAH (Resistencia); rombos y meses sin registro: estación SMN Resistencia Aero "
+               "(OMM 87155) vía NOAA GHCN-Daily/GSOD, solo meses con ≥ 90 % de días reportados.")
+
+
+def precip_panel(ax_top, ax_bottom, start, end):
+    """Dibuja la lluvia mensual bajo el grafico, con el mismo eje de fechas."""
+    import precipitacion_resistencia as pr
+
+    ax_top.set_xlim(pd.Timestamp(start), pd.Timestamp(end))
+    pr.draw_panel(ax_bottom, PRECIP, start, end, STYLE)
+    ax_top.tick_params(labelbottom=False)
+
+
 def corner_note(ax, text: str):
     ax.text(0.02, 0.96, text, transform=ax.transAxes, va="top", ha="left", fontsize=9, color=STYLE["ink"],
             bbox={"boxstyle": "round,pad=0.3", "facecolor": "white", "edgecolor": STYLE["grid"], "alpha": 0.9})
@@ -491,7 +506,9 @@ def plot_enso(weekly: pd.DataFrame | None, roni: pd.DataFrame | None, probs: dic
 
 
 def plot_iod(iod: pd.DataFrame | None, path: Path):
-    fig, ax = plt.subplots(figsize=(11, 3.8))
+    fig, (ax, axp) = plt.subplots(2, 1, figsize=(11, 5.9), sharex=True,
+                                  gridspec_kw={"height_ratios": [3, 1.5], "hspace": 0.32})
+    w = None
     if iod is not None:
         w = iod[iod["date"] >= iod["date"].max() - pd.Timedelta(days=3 * 365)]
         ax.plot(w["date"], w["dmi"], color=STYLE["ink"], linewidth=1.4)
@@ -503,12 +520,18 @@ def plot_iod(iod: pd.DataFrame | None, path: Path):
         ax.axhline(y, color=STYLE["muted"], linestyle="--", linewidth=0.8)
     ax.axhline(0, color=STYLE["ink"], linewidth=0.6)
     base_axes(ax, "IOD · Dipole Mode Index semanal (°C) · umbrales BoM ±0,4 °C", dates=True)
-    fig.text(0.01, -0.04, "Fuente: Australian Bureau of Meteorology, índice IOD semanal (iod_1.txt). Las bandas marcan valores sobre los umbrales; un evento requiere valores sostenidos.", fontsize=8, color=STYLE["muted"])
+    if w is not None and not w.empty:
+        precip_panel(ax, axp, w["date"].min() - pd.Timedelta(days=7), w["date"].max() + pd.Timedelta(days=21))
+    fig.text(0.01, -0.02, "Fuente: Australian Bureau of Meteorology, índice IOD semanal (iod_1.txt). Las bandas marcan valores sobre los umbrales; un evento requiere valores sostenidos.\n" + PRECIP_NOTE, fontsize=8, color=STYLE["muted"])
     save(fig, path)
 
 
 def plot_mjo(rmm: pd.DataFrame | None, path: Path):
-    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(13, 5.4), gridspec_kw={"width_ratios": [1, 1.25]})
+    fig = plt.figure(figsize=(13, 6.4))
+    gs = fig.add_gridspec(2, 2, width_ratios=[1, 1.25], height_ratios=[3, 1.5], hspace=0.32, wspace=0.18)
+    ax = fig.add_subplot(gs[:, 0])
+    ax2 = fig.add_subplot(gs[0, 1])
+    axp = fig.add_subplot(gs[1, 1], sharex=ax2)
     lim = 4
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-lim, lim)
@@ -544,14 +567,20 @@ def plot_mjo(rmm: pd.DataFrame | None, path: Path):
     ax2.axhline(1, color=STYLE["muted"], linestyle="--", linewidth=0.8)
     ax2.set_ylim(bottom=0)
     base_axes(ax2, "Amplitud RMM · últimos 120 días (≥ 1: MJO activa)", dates=True)
-    fig.text(0.01, -0.03, "Fuente: Australian Bureau of Meteorology, índice RMM (Wheeler y Hendon, 2004). Pronóstico de trayectoria: no publicado en formato procesable.", fontsize=8, color=STYLE["muted"])
+    if rmm is not None:
+        r = rmm.tail(120)
+        precip_panel(ax2, axp, r["date"].min() - pd.Timedelta(days=2), r["date"].max() + pd.Timedelta(days=4))
+    fig.text(0.01, -0.02, "Fuente: Australian Bureau of Meteorology, índice RMM (Wheeler y Hendon, 2004). Pronóstico de trayectoria: no publicado en formato procesable.\n" + PRECIP_NOTE, fontsize=8, color=STYLE["muted"])
     save(fig, path)
 
 
 def plot_sam(sam: pd.DataFrame | None, gefs: pd.DataFrame | None, path: Path):
-    fig, ax = plt.subplots(figsize=(11, 4.0))
+    fig, (ax, axp) = plt.subplots(2, 1, figsize=(11, 6.1), sharex=True,
+                                  gridspec_kw={"height_ratios": [3, 1.5], "hspace": 0.32})
+    t0 = t1 = None
     if sam is not None:
         s = sam[sam["date"] >= sam["date"].max() - pd.Timedelta(days=150)].copy()
+        t0, t1 = s["date"].min(), s["date"].max()
         s["mean7"] = s["sam"].rolling(7, min_periods=5).mean()
         ax.plot(s["date"], s["sam"], color=STYLE["neutral"], linewidth=0.9, label="Diario (CDAS)")
         ax.plot(s["date"], s["mean7"], color=STYLE["ink"], linewidth=1.8, label="Media 7 días")
@@ -560,17 +589,21 @@ def plot_sam(sam: pd.DataFrame | None, gefs: pd.DataFrame | None, path: Path):
         stats = pd.DataFrame({"median": g.median(), "p10": g.quantile(0.1), "p90": g.quantile(0.9)}).reset_index()
         ax.fill_between(stats["valid_time"], stats["p10"], stats["p90"], color=STYLE["accent"], alpha=0.2, linewidth=0, label="GEFS percentil 10–90")
         ax.plot(stats["valid_time"], stats["median"], color=STYLE["accent"], linewidth=1.8, linestyle="--", label="GEFS mediana")
+        t1 = max(t1, stats["valid_time"].max()) if t1 is not None else stats["valid_time"].max()
     for y in (1, -1):
         ax.axhline(y, color=STYLE["muted"], linestyle="--", linewidth=0.8)
     ax.axhline(0, color=STYLE["ink"], linewidth=0.6)
     ax.legend(fontsize=7.5, frameon=False, ncol=4, loc="upper left")
     base_axes(ax, "SAM/AAO diario (CPC) y pronóstico por conjunto GEFS · umbrales ±1", dates=True)
-    fig.text(0.01, -0.04, "Fuente: NOAA/CPC, índice AAO diario CDAS (700 hPa) y pronóstico GEFS de 31 miembros. Las bandas del conjunto no están calibradas.", fontsize=8, color=STYLE["muted"])
+    if t0 is not None:
+        precip_panel(ax, axp, pd.Timestamp(t0) - pd.Timedelta(days=3), pd.Timestamp(t1) + pd.Timedelta(days=4))
+    fig.text(0.01, -0.02, "Fuente: NOAA/CPC, índice AAO diario CDAS (700 hPa) y pronóstico GEFS de 31 miembros. Las bandas del conjunto no están calibradas.\n" + PRECIP_NOTE, fontsize=8, color=STYLE["muted"])
     save(fig, path)
 
 
 def plot_sis(sis: pd.DataFrame | None, path: Path):
-    fig, ax = plt.subplots(figsize=(11, 3.8))
+    fig, (ax, axp) = plt.subplots(2, 1, figsize=(11, 5.9), sharex=True,
+                                  gridspec_kw={"height_ratios": [3, 1.5], "hspace": 0.32})
     if sis is not None:
         ax.plot(sis["date"], sis["sis"], color=STYLE["ink"], linewidth=1.5)
         ax.fill_between(sis["date"], 1, sis["sis"], where=sis["sis"] > 1, color=STYLE["accent"], alpha=0.3, linewidth=0, label="Fase positiva intensa")
@@ -584,7 +617,9 @@ def plot_sis(sis: pd.DataFrame | None, path: Path):
         ax.axhline(y, color=STYLE["muted"], linestyle="--", linewidth=0.8)
     ax.axhline(0, color=STYLE["ink"], linewidth=0.6)
     base_axes(ax, "SIS · índice estandarizado (CIMA) · eventos |SIS| > 1", dates=True)
-    fig.text(0.01, -0.04, "Fuente: CIMA (UBA-CONICET), Portal CLIMAR, índice SIS calculado con datos NOAA/CPC según Alvarez y otros (2014). Sin pronóstico publicado.", fontsize=8, color=STYLE["muted"])
+    if sis is not None and not sis.empty:
+        precip_panel(ax, axp, sis["date"].min() - pd.Timedelta(days=3), sis["date"].max() + pd.Timedelta(days=4))
+    fig.text(0.01, -0.02, "Fuente: CIMA (UBA-CONICET), Portal CLIMAR, índice SIS calculado con datos NOAA/CPC según Alvarez y otros (2014). Sin pronóstico publicado.\n" + PRECIP_NOTE, fontsize=8, color=STYLE["muted"])
     save(fig, path)
 
 
@@ -679,6 +714,18 @@ def build(args) -> dict:
         os.replace(tmp, dst)
         sst_map_public = "/public/maps/cv_enso_sst_cpc_latest.gif"
 
+    global PRECIP
+    try:
+        import precipitacion_resistencia as pr
+        PRECIP = pr.build(workdir)
+        pr.write_json(PRECIP, MAPS.parent / "data" / "precipitacion_resistencia.json")
+        for c in PRECIP["comparison"]:
+            print("Lluvia {anio}-{mes:02d}: SSAH {ssah_mm} mm | GHCN {g} | GSOD {s}".format(
+                g=f"{c['ghcn_mm']} mm ({c['ghcn_dias']} d)" if "ghcn_mm" in c else "s/d",
+                s=f"{c['gsod_mm']} mm ({c['gsod_dias']} d)" if "gsod_mm" in c else "s/d", **c))
+    except Exception as exc:
+        print(f"Lluvia observada no disponible: {exc}")
+        PRECIP = None
     plot_enso(weekly, roni, probs, MAPS / "cv_enso_latest.png")
     plot_iod(iod, MAPS / "cv_iod_latest.png")
     plot_mjo(rmm, MAPS / "cv_mjo_latest.png")
