@@ -178,6 +178,9 @@ def main() -> int:
     # Modulo origen de humedad, trayectorias y frentes hacia Resistencia.
     r.run("modulo_humedad_resistencia", ["scripts/generate_moisture_origin_module.py"],
           "No se pudo generar el modulo de origen de humedad y frentes")
+    # Animacion rios atmosfericos y SALLJ: -72 h (analisis) a +72 h (pronostico), reutiliza la cache GFS anterior.
+    r.run("animacion_ar_sallj", ["scripts/generate_ar_sallj_animation.py"],
+          "No se pudo generar la animacion de rios atmosfericos y SALLJ")
     r.run("jet_300hpa", ["scripts/generate_jet_stream_300hpa.py",
                          "--output", "public/maps/jet_stream_300hpa_latest.png",
                          "--metadata-output", "public/data/jet_stream_300hpa_latest.json",
@@ -227,7 +230,7 @@ def main() -> int:
 
     order = ["pronostico_resistencia", "vp200_sudamerica", "vp200_argentina", "transporte_humedad", "animacion_humedad",
              "teleconexiones_enos_sam_ar", "sallj_sacz", "auditoria_teleconexiones", "inventario_fuentes",
-             "modulo_teleconexiones", "modulo_humedad_resistencia", "jet_300hpa", "animacion_jet_300hpa",
+             "modulo_teleconexiones", "modulo_humedad_resistencia", "animacion_ar_sallj", "jet_300hpa", "animacion_jet_300hpa",
              "tcw_sudamerica", "tcw_nea", "tcw_nea_isolineas", "anomalia_vp200_era5", "publicacion"]
     steps = OrderedDict()
     for key in order:

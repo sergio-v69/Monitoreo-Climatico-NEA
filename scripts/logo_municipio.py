@@ -70,6 +70,9 @@ def badge_rgba():
     return np.asarray(canvas)
 
 
+_STICKY: dict = {}
+
+
 def _main_axes(fig):
     best, best_area = None, 0.0
     for ax in fig.axes:
@@ -189,6 +192,11 @@ def add_logo(fig, output_name: str | None = None) -> None:
         return
     rect = getattr(fig, "_logo_rect", None)
     corner = POSICIONES.get(output_name) if output_name else None
+    # Animaciones que crean una figura por cuadro: mismo diseno -> misma ubicacion que el primer cuadro.
+    pos = target.get_position()
+    layout = (tuple(round(v, 2) for v in fig.get_size_inches()), tuple(round(v, 3) for v in pos.bounds), output_name)
+    if rect is None and corner is None and layout in _STICKY:
+        rect = _STICKY[layout]
     if rect is None and corner in CORNERS:
         rect = _geometry(fig, target, corner)
     if rect is None:
@@ -213,6 +221,7 @@ def add_logo(fig, output_name: str | None = None) -> None:
             except Exception:
                 rect = cands[0]
     fig._logo_rect = rect
+    _STICKY[layout] = rect
     x, y, w, h = rect
     lax = fig.add_axes((x, y, w, h), label=LABEL, zorder=1000)
     lax.imshow(badge_rgba(), interpolation="antialiased")

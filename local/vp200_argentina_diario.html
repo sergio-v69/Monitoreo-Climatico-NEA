@@ -644,6 +644,21 @@
           El sombreado y contornos negros muestran IVT; los contornos naranja-rojo muestran viento en 850 hPa como aproximación de SALLJ. La categoría AR indicada es potencial por magnitud: para clasificar evento se requiere duración, geometría y persistencia.
         </p>
       </article>
+
+      <article class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Ríos atmosféricos y SALLJ · animación últimos 3 días y próximos 3 días</h2>
+            <p class="map-note">Cuadros cada 6 h: análisis GFS de las últimas 72 h y pronóstico GFS a 72 h. La barra inferior indica el momento de cada cuadro.</p>
+            <p id="arSalljAnimNote" class="map-note">Verificando datos...</p>
+          </div>
+          <span class="muted">kg m⁻¹ s⁻¹ / km/h</span>
+        </div>
+        <img id="arSalljAnim" src="../public/maps/ar_sallj_animacion_latest.gif" alt="Animación de transporte integrado de vapor y viento en 850 hPa: últimos 3 días analizados y próximos 3 días pronosticados">
+        <p class="map-caption">
+          Misma lectura que el mapa anterior, cuadro a cuadro: IVT 1000–500 hPa (sombreado, contornos y flechas) y viento en 850 hPa como aproximación del SALLJ. Los cuadros rotulados «ANÁLISIS» muestran la situación pasada; los rotulados «PRONÓSTICO» (en ámbar), la proyección del último ciclo GFS. La animación se detiene unos segundos en el cuadro actual y en el último. Fuente: NOAA GFS 0,5° vía NOMADS.
+        </p>
+      </article>
     </section>
 
     <section class="grid content">
@@ -964,6 +979,24 @@
 
     function refreshArSalljMap() {
       document.getElementById("arSalljMap").src = cacheBust("../public/maps/ar_sallj_diagnostic_latest.png");
+      document.getElementById("arSalljAnim").src = cacheBust("../public/maps/ar_sallj_animacion_latest.gif");
+    }
+
+    async function loadArSalljAnim() {
+      const note = document.getElementById("arSalljAnimNote");
+      try {
+        const response = await fetch(`../public/data/ar_sallj_animacion_latest.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const d = await response.json();
+        const frames = d.frames || [];
+        const fut = frames.filter((f) => f.kind !== "análisis");
+        const peak = fut.reduce((best, f) => (!best || f.ivtMaxPlata > best.ivtMaxPlata ? f : best), null);
+        const peakText = peak ? ` Máximo IVT pronosticado en la Cuenca del Plata: ${peak.ivtMaxPlata} kg m⁻¹ s⁻¹ (${peak.arCategoryPlata}) el ${formatDateTime(peak.valid)}.` : "";
+        const missing = (d.missing || []).length ? ` Cuadros faltantes: ${d.missing.length}.` : "";
+        note.textContent = `Ciclo GFS ${formatDateTime(d.init)} · ${frames.length} cuadros · ${d.status}.${peakText}${missing}`;
+      } catch (error) {
+        note.textContent = "Animación no disponible todavía: se genera en la próxima actualización.";
+      }
     }
 
     function refreshSalljSaczMap() {
@@ -1654,6 +1687,7 @@
         await loadResistenciaForecast();
         await loadClimateVariability(true);
         await loadMoistureOrigin(true);
+        await loadArSalljAnim();
         if (state.returnCode === 0 || state.returnCode === 2) {
           await loadLatest(true);
         }
@@ -1705,6 +1739,7 @@
     loadResistenciaForecast();
     loadClimateVariability();
     loadMoistureOrigin();
+    loadArSalljAnim();
     loadSouthAmericaMapMetadata();
     loadTcwMapMetadata();
     loadTcwNeaMapMetadata();
