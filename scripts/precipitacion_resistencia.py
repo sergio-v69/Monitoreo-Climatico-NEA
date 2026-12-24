@@ -148,21 +148,26 @@ def fetch_jma(today: date, months_back: int = 40, cache: Path | None = None) -> 
                 continue
         else:
             continue
-        # la pagina trae una tabla de temperatura y otra de precipitacion: solo la de precipitacion (降水量)
-        tables = [t for t in re.split(r"<table", html, flags=re.I)[1:] if "降水" in t]
-        if not tables:
-            print(f"Lluvia: JMA ClimatView {pg:%Y-%m}: no se encontro la tabla de precipitacion")
-            continue
-        html = " ".join(t.split("</table>")[0] for t in tables)
-        text = re.sub(r"</t[dh]>", "|", html, flags=re.I)
-        text = re.sub(r"<[^>]+>", " ", text)
-        text = re.sub(r"[ \t\r\n]+", " ", text)
-        for m in re.finditer(r"(\d{4})年\s*(\d{1,2})月\s*\|\s*([^|]*?)\s*\|\s*([\d.]+)\s*\|", text):
-            y, mo, obs, nor = int(m.group(1)), int(m.group(2)), m.group(3), float(m.group(4))
-            try:
-                val = float(obs)
-            except ValueError:
-                val = None
+        # Tabla unica por mes: 年月 | T media | T max | T min | lluvia (mm) | normal T media | normal lluvia | SPI 3/6/12
+        for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", html, flags=re.I | re.S):
+            cells = [re.sub(r"<[^>]+>", " ", c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, flags=re.I | re.S)]
+            cells = [re.sub(r"\s+", " ", c).strip() for c in cells]
+            if len(cells) < 7:
+                continue
+            m = re.match(r"(\d{4})年\s*(\d{1,2})月", cells[0])
+            if not m:
+                continue
+            y, mo = int(m.group(1)), int(m.group(2))
+
+            def num(x):
+                try:
+                    return float(x)
+                except ValueError:
+                    return None
+
+            val, nor = num(cells[4]), num(cells[6])
+            if nor is None:
+                continue
             if val is not None and val >= 0:
                 rows[(y, mo)] = (val, nor)
             elif (y, mo) not in rows:
@@ -174,7 +179,9 @@ def fetch_jma(today: date, months_back: int = 40, cache: Path | None = None) -> 
         df = df.iloc[0:0]
     if df.empty:
         if cache is not None and cache.exists():
-            return pd.read_csv(cache), "SMN (CLIMAT) via JMA ClimatView (cache)"
+            cached = pd.read_csv(cache)
+            if not cached.empty and cached["normal"].sum() >= 500:
+                return cached, "SMN (CLIMAT) via JMA ClimatView (cache)"
         return None, "JMA ClimatView no disponible"
     if cache is not None:
         cache.parent.mkdir(parents=True, exist_ok=True)
