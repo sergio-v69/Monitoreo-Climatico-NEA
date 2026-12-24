@@ -369,6 +369,82 @@ def save(fig, path: Path):
     os.replace(tmp, path)
 
 
+def mark_nino34(path: Path) -> bool:
+    """Dibuja el recuadro de la region Nino 3.4 (5N-5S, 170W-120W) sobre la figura oficial de la CPC.
+
+    La figura no trae georreferencia: se calibra con el marco del mapa (120E a 70W, 30N a 30S), la linea
+    de 180 y el ecuador que dibuja la propia CPC. Si la calibracion no cierra (cambio de formato de la
+    figura), no se dibuja nada y se deja la figura original.
+    """
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+
+    im = Image.open(path)
+    rgb = im.convert("RGB")
+    a = np.asarray(rgb).astype(int)
+    dark = a.sum(axis=2) < 150
+    H, W = dark.shape
+    rows = np.where(dark.sum(axis=1) > W * 0.5)[0]
+    cols = np.where(dark.sum(axis=0) > H * 0.35)[0]
+
+    def groups(idx):
+        out, cur = [], []
+        for v in idx:
+            if cur and v - cur[-1] > 3:
+                out.append(sum(cur) / len(cur)); cur = []
+            cur.append(int(v))
+        if cur:
+            out.append(sum(cur) / len(cur))
+        return out
+
+    xs, ys = groups(cols), groups(rows)
+    if len(xs) < 3 or len(ys) < 3:
+        print("Nino 3.4: no se reconocio el marco de la figura CPC; se publica sin recuadro.")
+        return False
+    left, right = xs[0], xs[-1]
+    x180 = min(xs[1:-1], key=lambda x: abs((x - left) / (right - left) - 60 / 170))
+    ppd = (x180 - left) / 60.0                      # pixeles por grado de longitud
+    # bajo el mapa hay lineas de la barra de colores: los bordes se eligen con la escala de longitud
+    top = ys[0]
+    yeq = min(ys, key=lambda y: abs(y - (top + 30 * ppd)))
+    bottom = min(ys, key=lambda y: abs(y - (top + 60 * ppd)))
+    ok = (abs(left + 170 * ppd - right) < 0.02 * (right - left)           # borde derecho en 70W
+          and abs((yeq - top) / ppd - 30) < 1.5 and abs((bottom - yeq) / ppd - 30) < 1.5)  # 30N / 30S
+    if not ok:
+        print("Nino 3.4: la calibracion de la figura CPC no cierra; se publica sin recuadro.")
+        return False
+
+    def lonx(lon_e: float) -> float:
+        return left + (lon_e - 120.0) * ppd
+
+    def laty(lat: float) -> float:
+        return yeq - lat * ppd
+
+    x0, x1, y0, y1 = lonx(190), lonx(240), laty(5), laty(-5)   # 170W = 190E, 120W = 240E
+    d = ImageDraw.Draw(rgb)
+    lw = max(3, round(ppd * 0.45))
+    d.rectangle((x0, y0, x1, y1), outline=(0, 0, 0), width=lw)
+    d.rectangle((x0 + lw, y0 + lw, x1 - lw, y1 - lw), outline=(255, 255, 255), width=max(1, lw // 2))
+    try:
+        from matplotlib import font_manager
+        font = ImageFont.truetype(font_manager.findfont("DejaVu Sans:bold"), max(14, round(ppd * 3.2)))
+    except Exception:
+        font = ImageFont.load_default()
+    label = "Niño 3.4"
+    tb = d.textbbox((0, 0), label, font=font)
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    pad = max(4, round(ppd * 0.6))
+    bx0 = (x0 + x1) / 2 - tw / 2 - pad
+    by1 = y0 - lw - round(ppd * 0.8)
+    by0 = by1 - th - 2 * pad
+    d.rounded_rectangle((bx0, by0, bx0 + tw + 2 * pad, by1), radius=pad, fill=(255, 255, 255), outline=(0, 0, 0), width=2)
+    d.text((bx0 + pad - tb[0], by0 + pad - tb[1]), label, fill=(0, 0, 0), font=font)
+    tmp = path.with_name(path.stem + ".n34.gif")
+    rgb.convert("P", palette=Image.ADAPTIVE, colors=256).save(tmp, format="GIF")
+    os.replace(tmp, path)
+    return True
+
+
 def plot_enso(weekly: pd.DataFrame | None, roni: pd.DataFrame | None, probs: dict | None, path: Path):
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.6), gridspec_kw={"width_ratios": [1.25, 1.1, 1.0], "wspace": 0.28})
     ax = axes[0]
@@ -595,6 +671,11 @@ def build(args) -> dict:
         dst = MAPS / "cv_enso_sst_cpc_latest.gif"
         tmp = dst.with_name(dst.stem + ".tmp.gif")
         tmp.write_bytes(src.read_bytes())
+        try:
+            mark_nino34(tmp)   # recuadro de la region Nino 3.4 sobre la figura oficial
+        except Exception as exc:
+            print(f"Nino 3.4: no se pudo marcar la region ({exc}); se publica la figura original.")
+            tmp.write_bytes(src.read_bytes())
         os.replace(tmp, dst)
         sst_map_public = "/public/maps/cv_enso_sst_cpc_latest.gif"
 
