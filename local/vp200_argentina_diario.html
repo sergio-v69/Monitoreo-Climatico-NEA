@@ -273,10 +273,18 @@
     .img-lightbox-bar { display: flex; align-items: center; gap: 8px; color: #fff; margin-bottom: 8px; }
     .img-lightbox-bar strong { flex: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .img-lightbox-bar button { min-width: 40px; height: 40px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; font-size: 15px; }
-    .img-lightbox-stage { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; touch-action: pinch-zoom; }
-    .img-lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
-    .img-lightbox-stage.zoomed { align-items: flex-start; justify-content: flex-start; }
-    .img-lightbox-stage.zoomed img { max-width: none; max-height: none; }
+    .img-lightbox-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: zoom-in; }
+    .img-lightbox-stage.can-pan { cursor: grab; }
+    .img-lightbox-stage.panning { cursor: grabbing; }
+    .img-lightbox-stage img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; background: #fff; user-select: none; -webkit-user-drag: none; will-change: transform; }
+    @media (max-width: 560px) {
+      .img-lightbox-bar { flex-wrap: wrap; gap: 6px; }
+      .img-lightbox-bar strong { flex-basis: 100%; font-size: 14px; }
+      .img-lightbox-bar button { min-width: 36px; height: 36px; padding: 0 9px; font-size: 14px; }
+      .img-lightbox-bar #imgLightboxClose { margin-left: auto; }
+    }
+    .img-lightbox-zoom { min-width: 54px; color: #cbd5e1; font-size: 13px; text-align: center; }
+    .img-lightbox-hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 10px; border-radius: 6px; background: rgba(0,0,0,.6); color: #e2e8f0; font-size: 12px; pointer-events: none; transition: opacity .4s; }
     .img-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1100; background: #111827; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
     .img-toast[hidden] { display: none; }
   </style>
@@ -816,11 +824,14 @@
   <div id="imgLightbox" class="img-lightbox" hidden role="dialog" aria-modal="true" aria-label="Imagen a pantalla completa">
     <div class="img-lightbox-bar">
       <strong id="imgLightboxTitle"></strong>
-      <button id="imgLightboxZoom" type="button" title="Ver en tamaño real">1:1</button>
+      <button id="imgLightboxOut" type="button" title="Alejar (−)" aria-label="Alejar">−</button>
+      <span id="imgLightboxLevel" class="img-lightbox-zoom" aria-live="polite">100 %</span>
+      <button id="imgLightboxIn" type="button" title="Acercar (+)" aria-label="Acercar">+</button>
+      <button id="imgLightboxFit" type="button" title="Ajustar a la pantalla (0)">Ajustar</button>
       <button id="imgLightboxShare" type="button" title="Compartir imagen">Compartir</button>
       <button id="imgLightboxClose" type="button" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
     </div>
-    <div id="imgLightboxStage" class="img-lightbox-stage"><img id="imgLightboxImg" alt=""></div>
+    <div id="imgLightboxStage" class="img-lightbox-stage"><img id="imgLightboxImg" alt="" draggable="false"><div id="imgLightboxHint" class="img-lightbox-hint">Pellizcá o usá la rueda para hacer zoom · doble toque para acercar · arrastrá para moverte</div></div>
   </div>
   <div id="imgToast" class="img-toast" hidden role="status" aria-live="polite"></div>
   <script>
@@ -1750,8 +1761,8 @@
         boxImg.src = srcOf(img);
         boxImg.alt = img.alt;
         boxTitle.textContent = titleFor(img);
-        stage.classList.remove("zoomed");
         box.hidden = false;
+        zoomReset();
         document.body.style.overflow = "hidden";
         if (box.requestFullscreen && !document.fullscreenElement) {
           box.requestFullscreen().catch(() => {});
@@ -1833,9 +1844,129 @@
 
       document.getElementById("imgLightboxClose").addEventListener("click", closeBox);
       document.getElementById("imgLightboxShare").addEventListener("click", () => current && shareImage(current));
-      document.getElementById("imgLightboxZoom").addEventListener("click", () => stage.classList.toggle("zoomed"));
-      stage.addEventListener("click", (event) => { if (event.target === stage) closeBox(); });
-      document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeBox(); });
+      // ---- Zoom en la vista ampliada (2026-12-24): pellizco, rueda, doble toque, arrastre y botones ----
+      const level = document.getElementById("imgLightboxLevel");
+      const hint = document.getElementById("imgLightboxHint");
+      const Z = { fit: 1, s: 1, x: 0, y: 0, max: 8 };
+      const pointers = new Map();
+      let pinch = null, drag = null, lastTap = 0, moved = false, hintTimer = null;
+
+      function apply() {
+        boxImg.style.transform = `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`;
+        level.textContent = `${Math.round((Z.s / Z.fit) * 100)} %`;
+        stage.classList.toggle("can-pan", Z.s > Z.fit * 1.001);
+      }
+      function clamp() {
+        const W = stage.clientWidth, H = stage.clientHeight;
+        const w = boxImg.naturalWidth * Z.s, h = boxImg.naturalHeight * Z.s;
+        Z.x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, Z.x));
+        Z.y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, Z.y));
+      }
+      function zoomReset() {
+        const ready = () => {
+          if (!boxImg.naturalWidth) return;
+          Z.fit = Math.min(stage.clientWidth / boxImg.naturalWidth, stage.clientHeight / boxImg.naturalHeight);
+          Z.s = Z.fit;
+          Z.max = Math.max(Z.fit * 8, 3);
+          clamp();
+          apply();
+        };
+        if (boxImg.complete && boxImg.naturalWidth) ready(); else boxImg.onload = ready;
+        hint.style.opacity = "1";
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => { hint.style.opacity = "0"; }, 3500);
+      }
+      function zoomAt(factor, cx, cy) {
+        const ns = Math.min(Z.max, Math.max(Z.fit, Z.s * factor));
+        const k = ns / Z.s;
+        Z.x = cx - (cx - Z.x) * k;
+        Z.y = cy - (cy - Z.y) * k;
+        Z.s = ns;
+        clamp();
+        apply();
+      }
+      function local(e) {
+        const r = stage.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      }
+      const center = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
+
+      stage.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const p = local(e);
+        zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+      }, { passive: false });
+
+      stage.addEventListener("pointerdown", (e) => {
+        stage.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, local(e));
+        moved = false;
+        if (pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: Z.s };
+          drag = null;
+        } else if (pointers.size === 1) {
+          const p = local(e);
+          drag = { x: p.x, y: p.y, ox: Z.x, oy: Z.y };
+        }
+      });
+      stage.addEventListener("pointermove", (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, local(e));
+        if (pinch && pointers.size >= 2) {
+          const [a, b] = [...pointers.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          zoomAt((pinch.s * d / pinch.d) / Z.s, mid.x, mid.y);
+          moved = true;
+        } else if (drag) {
+          const p = local(e);
+          if (Math.abs(p.x - drag.x) + Math.abs(p.y - drag.y) > 4) moved = true;
+          if (Z.s > Z.fit * 1.001) {
+            stage.classList.add("panning");
+            Z.x = drag.ox + (p.x - drag.x);
+            Z.y = drag.oy + (p.y - drag.y);
+            clamp();
+            apply();
+          }
+        }
+      });
+      function endPointer(e) {
+        if (!pointers.has(e.pointerId)) return;
+        const p = local(e);
+        pointers.delete(e.pointerId);
+        stage.classList.remove("panning");
+        if (pointers.size < 2) pinch = null;
+        if (pointers.size === 1) {
+          const q = [...pointers.values()][0];
+          drag = { x: q.x, y: q.y, ox: Z.x, oy: Z.y };
+          return;
+        }
+        drag = null;
+        if (moved || e.type === "pointercancel") return;
+        const now = Date.now();
+        if (now - lastTap < 320) {
+          // doble toque / doble clic: acerca x2.5 en ese punto, o vuelve a ajustar si ya estaba ampliada
+          if (Z.s > Z.fit * 1.05) zoomReset(); else zoomAt(2.5, p.x, p.y);
+          lastTap = 0;
+        } else {
+          lastTap = now;
+        }
+      }
+      stage.addEventListener("pointerup", endPointer);
+      stage.addEventListener("pointercancel", endPointer);
+      window.addEventListener("resize", () => { if (!box.hidden) zoomReset(); });
+
+      document.getElementById("imgLightboxIn").addEventListener("click", () => { const c = center(); zoomAt(1.5, c.x, c.y); });
+      document.getElementById("imgLightboxOut").addEventListener("click", () => { const c = center(); zoomAt(1 / 1.5, c.x, c.y); });
+      document.getElementById("imgLightboxFit").addEventListener("click", zoomReset);
+      document.addEventListener("keydown", (event) => {
+        if (box.hidden) return;
+        if (event.key === "Escape") closeBox();
+        else if (event.key === "+" || event.key === "=") { const c = center(); zoomAt(1.5, c.x, c.y); }
+        else if (event.key === "-") { const c = center(); zoomAt(1 / 1.5, c.x, c.y); }
+        else if (event.key === "0") zoomReset();
+      });
       document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !box.hidden) closeBox(); });
     })();
   </script>

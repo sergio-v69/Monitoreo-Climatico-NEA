@@ -307,7 +307,7 @@ def draw_panel(ax, data: dict | None, start, end, style: dict) -> None:
             used_ref = True
         else:
             v = None
-        if month.month in normals and width >= 10:
+        if month.month in normals and width >= 10 and key <= (today.year, today.month):
             ax.hlines(normals[month.month], x0 + pd.Timedelta(days=width * 0.06), x0 + pd.Timedelta(days=width * 0.86),
                       colors="#64748b", linewidth=1.6, linestyles="-", zorder=3)
             used_normal = True
